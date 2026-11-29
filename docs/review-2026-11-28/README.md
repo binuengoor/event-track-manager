@@ -1,7 +1,7 @@
-# E2E review, round 1 (2026-11-28): summary and improvement plan
+# E2E review, rounds 1 and 2 (2026-11-28/29): summary and improvement plan
 
 Live site: https://eventmanager.extonmalayali.org (event "Paattukoottam Sing & Serenade", Nov 21 2026, already over).
-Round 1 tested the **past-event state** only. Round 2 (upcoming / show running / console on a future-dated test event) is not done yet: see [HANDOFF.md](HANDOFF.md).
+Round 1 tested the **past-event state**. Round 2 (2026-11-29) tested the **upcoming, show-running and console** states on a separate test event `zztest-e2e-2026-12` on live (3 Sonnet sessions + BrowserOS neo).
 
 ## Reports in this folder
 
@@ -11,6 +11,9 @@ Round 1 tested the **past-event state** only. Round 2 (upcoming / show running /
 | [mobile-a11y-design.md](mobile-a11y-design.md) | Sonnet session | Phone/tablet/TV, WCAG, design, copy, speed | M-01 … M-18 |
 | [admin-console.md](admin-console.md) | Sonnet session | Admin + console: live read-only, LOCAL full | A-01 … A-26 |
 | [code-review.md](code-review.md) | Opus (main) | Auth, guest write routes, deployment | C-01 … C-08 |
+| [round2-guest.md](round2-guest.md) | Sonnet session | Guest flows, upcoming state, desktop + 375 px | U-01 … U-12 |
+| [round2-live.md](round2-live.md) | Sonnet session | /live, /schedule, stage monitor at 375 px and TV during a show | L-01 … L-10 |
+| [round2-admin.md](round2-admin.md) | Sonnet session | Test-event setup, admin, console run on live | O-01 … O-15 |
 
 ## Top problems (confirmed by at least two sources)
 
@@ -34,7 +37,23 @@ Round 1 tested the **past-event state** only. Round 2 (upcoming / show running /
 | 16 | Medium | Cueing a new act leaves the previous one "On Stage", so "Up next" and counts are wrong. | A-07 |
 | 17 | Medium | Server accepts garbage: blank names, unknown status, duplicate sequence numbers, `javascript:` URLs, unparsable start time. | A-10, A-11 |
 | 18 | Medium | Last save wins between two admins; wizard and presets silently change the solo limit; "Switch to it now" is ticked by default on New event. | A-08, A-09, A-12 |
-| 19 | Medium | Activity log misses settings, console and export actions; everyone is "Admin". | A-16, C-05 |
+| 19 | Medium | Activity log misses settings, console and export actions; everyone is "Admin". | A-16, C-05, O-13 |
+
+### Round 2 additions (confirmed on live during a show)
+
+| # | Sev | Problem | Sources |
+|---|---|---|---|
+| 20 | Blocker | G-01 still reproduces: cookie-less edit with no or wrong proof returns 200. | U (read-first 1) |
+| 21 | High | Console signed-out bug (A-01), no sync between consoles (A-06) and "two acts On Stage" (A-07) all reproduce on live. Guests see two "NOW ON STAGE" acts on /schedule and /live. | O-01, O-02, O-03, L-03 |
+| 22 | High | `/schedule` never refreshes during the show (no SSE, no polling). `/live` itself updates in 0.1–0.3 s. | L-02 |
+| 23 | High | Console keeps a stale running order once unlocked, with no refresh. | O-02 |
+| 24 | High | My Entry "No Track Needed" on an act with a title and track blanks the title and flips it to Acoustic. | U-01 |
+| 25 | Medium | Copied event publishes the old event's notes, date, fee link and coordinator phone on home, while the admin Notes box shows empty; blank time range falls back to a hard-coded 5–9 PM. Two date fields drift apart on save. | O-05, O-06, U-11 |
+| 26 | Medium | Sign-up, fee link and "Bring a dish" stay open during the live show. | U-10 |
+| 27 | Medium | "Up next" on /live skips acts with no track and shows numbers out of order; pre-show "Coming up" hides acts 01–02. | L-01, L-04, L-07, U-12 |
+| 28 | Medium | Sign-up accepts an empty song title; junior-in-group error shows on the wrong step; silent audio passes the upload pre-check. | U-02, U-03, U-05 |
+| 29 | Medium | Stage monitor drops to "Waiting for the console" when the console tab is in the background (A-05). | O-04 |
+| 30 | Medium | TV view: long titles cut off, QR 56 px in show mode. | L-05, L-06 |
 
 What works well (both guest reports agree): clear 3-step sign-up with error summary, Malayalam and emoji everywhere, family dish sharing, junior/guardian flow, upload pre-check, no phone numbers in any public page or API, HTML escaped correctly.
 
@@ -62,7 +81,7 @@ What works well (both guest reports agree): clear 3-step sign-up with error summ
 - Fix sticky bar padding, H1s, 44 px targets, double announcements, age-group wording, "Up next" order on `/live`, one placeholder text.
 - Compress hero (GIF → MP4/WebP poster, lazy load), cache gallery files.
 
-### Phase D: organiser UX (from admin-console.md; round 2 results to be added)
+### Phase D: organiser and show-day UX (admin-console.md + round 2)
 - Console auth: probe an admin-only endpoint on load; any 401 opens the PIN dialog and retries, never "offline" (A-01, A-13).
 - Stage monitor and console follow `/api/live-stream` so any device works and two operators stay in sync; warn when local state differs (A-05, A-06).
 - Cueing resets the previous On Stage act in one transaction (A-07).
@@ -71,10 +90,24 @@ What works well (both guest reports agree): clear 3-step sign-up with error summ
 - Version stamps on saves to stop silent overwrites; keep unsaved payment ticks across sub-tabs (A-12).
 - Wizard starts from current settings and shows "X changes from A to B"; New event not activated by default; refuse duplicate event names (A-08, A-09).
 - Activity log with before/after for settings, console and exports; friendly action names; one time format; named PINs (A-16, A-03, A-04).
+- Console: refresh button and auto-reload of the running order from the server; never keep a stale order after unlock (O-02).
+- Audience: `/schedule` subscribes to `/api/live-stream` like `/live`; "Up next" follows sequence, not track status (L-02, L-04, L-07).
+- Copied events: copy notes into the admin Notes box (or start empty), never fall back to old notes or a hard-coded time; one date field (O-05, O-06).
+- Show state closes sign-up, fee and dish prompts automatically (U-10, ties into Phase B).
+- Guest fixes: "No Track Needed" keeps title and track (U-01), require song title (U-02), show errors on the right step (U-03), detect silent audio (U-05).
 - Smaller: re-probe duration after match/restore (A-14), decide on public `/api/stream` (A-15), show build version (A-24), merge the two Save Order buttons (A-25), "End event" close-out action (A-20, A-26).
 
 ### Phase E: verification
 - Run round 2 (see HANDOFF.md). Then real-device checks still open since `docs/REMAINING-WORK.md` section D: VoiceOver, iOS Safari, Firefox, real offline/reconnect in the console.
 
-## Not covered in round 1
-Upcoming and in-show states, console during a real run, `/live` following the console, real YouTube download, video upload, edit-verification ON, screen readers, iOS Safari, throttled networks.
+## Still not tested after round 2
+- Closed/open toggles (sign-up, potluck, uploads, edits off) and the "event ended" state on the test event.
+- Real offline/slow network (BrowserOS refused network emulation) and console vault sync after reconnect.
+- Real press-and-hold Done, real drag-and-drop reorder, real audio output, video tracks, lyrics, Screens sheet.
+- Two operators on two separate devices; stage monitor on a separate device.
+- Wizard, New event dialog in the UI, Delete/Add act, edit-participant modal, YouTube download, gallery/poster upload, edit verification ON.
+- Admin and console on phone/tablet; screen readers, keyboard-only, iOS Safari, Firefox.
+
+## Test data left on live (needs Binu's OK to delete)
+- Real event `paattukoottam-2026`: round 1 entries PK-015 … PK-022 ("ZZTEST Claude *").
+- Test event `zztest-e2e-2026-12`: PK-001 … PK-014 and a dish-only "ZZTEST Pooja Potluck" (all ZZTEST; lists in round2-admin.md and round2-guest.md). Leave the event inactive or delete it.
