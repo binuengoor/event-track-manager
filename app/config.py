@@ -152,6 +152,8 @@ class AppConfig(BaseModel):
     admin_pin: str = "2026"
     # Deprecated compatibility field; console access uses ADMIN_PIN only.
     operator_pin: str = ""
+    # Serve /docs, /redoc and /openapi.json. Off in production; dev compose files turn it on.
+    enable_api_docs: bool = False
 
 def load_config() -> AppConfig:
     config_file = os.getenv("CONFIG_PATH", "config.yaml")
@@ -223,6 +225,9 @@ def load_config() -> AppConfig:
     # 4. Security, Storage & Networking
     if os.getenv("ADMIN_PIN"):
         config.admin_pin = os.getenv("ADMIN_PIN")
+
+    if os.getenv("ENABLE_API_DOCS"):
+        config.enable_api_docs = os.getenv("ENABLE_API_DOCS", "").strip().lower() in ("true", "1", "yes")
 
     if os.getenv("MAX_UPLOAD_SIZE_MB"):
         try:

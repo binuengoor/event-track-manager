@@ -16,6 +16,7 @@ services:
       - EVENTS_DIR=/events
       - DOWNLOADER_SERVICE_URL=http://downloader:8001
       - CACHE_DIR=/data/cache
+      - TRUST_CLOUDFLARE=true
     volumes:
       - ./config.yaml:/app/config.yaml:ro
       - ./events:/events
