@@ -204,3 +204,10 @@ body.signup-page .gf-next .gf-btn small { font-size: 13px; line-height: 1.35; fo
 .su-family-banner-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
 .su-family-toggle { margin-bottom: 10px; }
 .su-family-box { margin-bottom: 12px; }
+
+/* The sticky Continue bar must never cover the field being filled in */
+html:has(body.signup-page) { scroll-padding-bottom: 160px; }
+body.signup-page #signup-form { padding-bottom: 24px; }
+body.signup-page .gf-input, body.signup-page .gf-radio, body.signup-page .gf-check, body.signup-page .su-link-btn { scroll-margin-bottom: 160px; }
+/* Long names and titles wrap instead of stretching the page */
+.su-added-list li, .su-added-list li span { overflow-wrap: anywhere; min-width: 0; }

@@ -21,6 +21,14 @@ function makeRadio(name, value, label, desc, checked) {
   return { label: l, input };
 }
 
+// Display wording only: the stored value stays "Junior" / "Senior" (or whatever the organiser named the group).
+function ageGroupLabel(name) {
+  const key = String(name || "").trim().toLowerCase();
+  if (key === "junior") return "Junior (under 15)";
+  if (key === "senior" || key === "adult") return "Adult (15 & above)";
+  return name;
+}
+
 function renderAgeGroups(groups) {
   const box = $("age-group-options");
   box.innerHTML = "";
@@ -28,7 +36,7 @@ function renderAgeGroups(groups) {
   // Start on the first group that needs no guardian (an adult), so the guardian block stays closed until chosen.
   const defIdx = Math.max(0, groups.findIndex((g) => !g.requires_guardian));
   groups.forEach((ag, idx) => {
-    const { label, input } = makeRadio("age_group", ag.name, ag.name, ag.description || ag.hint || "", idx === defIdx);
+    const { label, input } = makeRadio("age_group", ag.name, ageGroupLabel(ag.name), ag.description || ag.hint || "", idx === defIdx);
     if (idx === defIdx) state.ageGroup = ag;
     input.addEventListener("change", () => {
       state.ageGroup = ag;
@@ -108,7 +116,7 @@ function renderPartnerAgeGroups(groups) {
   // Default to the group that does not need a guardian (an adult) when we can tell.
   const def = list.findIndex((g) => !g.requires_guardian);
   list.forEach((ag, idx) => {
-    const { label, input } = makeRadio("partner_age_group", ag.name, ag.name, ag.description || ag.hint || "", idx === (def < 0 ? 0 : def));
+    const { label, input } = makeRadio("partner_age_group", ag.name, ageGroupLabel(ag.name), ag.description || ag.hint || "", idx === (def < 0 ? 0 : def));
     input.addEventListener("change", syncPartnerGuardian);
     box.appendChild(label);
   });

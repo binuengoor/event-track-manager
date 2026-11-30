@@ -227,3 +227,7 @@ a.me-chip:hover { background: var(--bg-surface-2); }
 
 @media (prefers-reduced-motion: reduce) { .me-bar-fill, .me-toast { transition: none; } }
 @media (max-width: 380px) { .me-two { grid-template-columns: 1fr; } }
+
+/* Long names, titles and notes wrap inside their rows and the edit dialog */
+.me-act-movie, .me-act-meta, .me-dish-text, .me-small, .me-warnbox, .me-alert-body, .me-other-text, .me-formerror, .me-precheck li { overflow-wrap: anywhere; }
+.me-check, .me-check span { min-width: 0; overflow-wrap: anywhere; }

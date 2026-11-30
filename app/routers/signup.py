@@ -134,7 +134,7 @@ def update_performance_song(entry_id: str, payload: PerformanceUpdateRequest, re
         stored_name = (old_perf.get("performer_name") or "").strip()
         stored_phone = (old_perf.get("contact_info") or old_perf.get("phone") or "").strip()
 
-        clean_n = lambda v: " ".join((v or "").split()).casefold()
+        clean_n = lambda v: " ".join(re.sub(r"\([^)]*\)", " ", v or "").split()).casefold()   # as shown on the page
         digits = lambda v: re.sub(r"\D", "", v or "")
 
         stored_digits = digits(stored_phone)

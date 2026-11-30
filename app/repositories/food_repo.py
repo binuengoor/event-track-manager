@@ -13,7 +13,8 @@ logger = logging.getLogger("food-repo")
 
 def _check_food_owner(row, name, phone):
     """Compare the complete stored phone, never a partial or empty value."""
-    clean_name = lambda value: " ".join((value or "").split()).casefold()
+    # Accept the name as shown on the page: ignore case, spacing and the "(Parent)" decoration added to junior names.
+    clean_name = lambda value: " ".join(re.sub(r"\([^)]*\)", " ", value or "").split()).casefold()
     def clean_phone(value):
         digits = re.sub(r"\D", "", value or "")
         return digits[1:] if len(digits) == 11 and digits.startswith("1") else digits

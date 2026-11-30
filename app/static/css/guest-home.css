@@ -270,3 +270,6 @@ html[data-theme="light"] .gh-backdrop aurora-background { display: none; }
 .gh-notes-body h1, .gh-notes-body h2, .gh-notes-body h3, .gh-notes-body h4 { color: var(--status-cued-fg); font-family: var(--font-display); }
 .gh-notes-body strong { color: var(--text-primary); }
 .gh-notes-body li { margin: 4px 0; }
+
+/* Links inside the organizer notes (tickets, email, Instagram): 44 px tap height */
+.gh-notes-body a { display: inline-flex; align-items: center; min-height: 44px; }

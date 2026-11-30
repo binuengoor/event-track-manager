@@ -15,9 +15,20 @@ function setupFoodSelectorEvents() {
     if (!selectedPerformer) return;
     const selectedRadio = document.querySelector('input[name="food_item_radio"]:checked');
     if (!selectedRadio) {
-      alert('Please select an item from the list.');
+      showInlineMessage(selectorCard, 'Please select an item from the list.');
       return;
     }
+    const signerName = document.getElementById('food-signer-name').value.trim();
+    const signerPhone = document.getElementById('food-signer-phone').value.trim();
+    if (!signerName) {
+      showInlineMessage(selectorCard, 'Enter your full name.', document.getElementById('food-signer-name'));
+      return;
+    }
+    if (signerPhone.replace(/\D/g, '').length < 10) {
+      showInlineMessage(selectorCard, 'Enter the full 10-digit phone number you signed up with.', document.getElementById('food-signer-phone'));
+      return;
+    }
+    showInlineMessage(selectorCard, '');
 
     const itemId = selectedRadio.value;
     const dishDesc = document.getElementById('food-dish-input').value.trim();
@@ -27,10 +38,6 @@ function setupFoodSelectorEvents() {
 
     try {
       if (performerFoodSignup && performerFoodSignup.signup_id) {
-        const signerName = prompt('Enter the full name used to claim this dish:');
-        if (signerName === null) return;
-        const signerPhone = prompt('Enter the full phone number used to claim this dish:');
-        if (signerPhone === null) return;
         // Update existing food signup
         const res = await fetch(`/api/signup/food/${performerFoodSignup.signup_id}`, {
           method: 'PUT',
@@ -47,11 +54,6 @@ function setupFoodSelectorEvents() {
           throw new Error(err.detail || 'Could not update food item');
         }
       } else {
-        const signerName = prompt('Enter your full name for this dish:', selectedPerformer);
-        if (signerName === null) return;
-        const signerPhone = prompt('Enter your full phone number so you can change this dish later:');
-        if (signerPhone === null) return;
-        if (!signerName.trim() || signerPhone.replace(/\D/g, '').length < 10) throw new Error('Enter your full name and a valid phone number.');
         // Create new food signup
         const res = await fetch('/api/signup/food', {
           method: 'POST',
@@ -73,7 +75,7 @@ function setupFoodSelectorEvents() {
       await loadFoodCatalog();
       await checkPerformerFoodStatus(selectedPerformer);
     } catch (err) {
-      alert(err.message || 'Error saving food choice');
+      showInlineMessage(selectorCard, err.message || 'Error saving food choice');
     } finally {
       saveBtn.disabled = false;
       saveBtn.textContent = 'Save Food Sign-Up';
@@ -127,6 +129,21 @@ async function checkPerformerFoodStatus(name) {
               <button type="button" id="release-food-btn" class="me-btn me-btn-danger">Release dish</button>
             </div>
             <p class="me-small">Releasing frees the slot for someone else. You will be asked to confirm. You can pick another dish any time.</p>
+            <form id="release-food-form" class="hidden me-stack" aria-label="Release this dish" novalidate>
+              <p class="me-small"><strong>Release &ldquo;${escapeHtml(performerFoodSignup.item_name)}&rdquo;?</strong> This frees the slot for someone else. Enter the name and phone you used to claim it.</p>
+              <div class="me-field">
+                <label for="release-signer-name" class="me-label">Name</label>
+                <input type="text" id="release-signer-name" maxlength="150" autocomplete="name" class="me-input">
+              </div>
+              <div class="me-field">
+                <label for="release-signer-phone" class="me-label">Phone number</label>
+                <input type="tel" id="release-signer-phone" maxlength="40" autocomplete="tel" inputmode="tel" class="me-input" placeholder="(555) 123-4567">
+              </div>
+              <div class="me-actions">
+                <button type="button" id="cancel-release-btn" class="me-btn">Keep dish</button>
+                <button type="submit" id="confirm-release-btn" class="me-btn me-btn-danger">Release dish</button>
+              </div>
+            </form>
           </section>
           ${sing}
         `;
@@ -135,23 +152,39 @@ async function checkPerformerFoodStatus(name) {
           openFoodSelector(performerFoodSignup.item_id, performerFoodSignup.dish_description);
         });
 
-        document.getElementById('release-food-btn').addEventListener('click', async () => {
-          if (!confirm(`Release "${performerFoodSignup.item_name}"?\n\nThis frees the slot for someone else. You can pick another dish any time.`)) return;
-          const signerName = prompt('Enter the full name used to claim this dish:');
-          if (signerName === null) return;
-          const signerPhone = prompt('Enter the full phone number used to claim this dish:');
-          if (signerPhone === null) return;
+        const releaseForm = document.getElementById('release-food-form');
+        const releaseBtn = document.getElementById('release-food-btn');
+        releaseBtn.addEventListener('click', () => {
+          document.getElementById('release-signer-name').value = selectedPerformer || '';
+          releaseForm.classList.remove('hidden');
+          document.getElementById('release-signer-phone').focus();
+        });
+        document.getElementById('cancel-release-btn').addEventListener('click', () => {
+          showInlineMessage(releaseForm, '');
+          releaseForm.classList.add('hidden');
+          releaseBtn.focus();
+        });
+        releaseForm.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const signerName = document.getElementById('release-signer-name').value.trim();
+          const signerPhone = document.getElementById('release-signer-phone').value.trim();
+          if (!signerName) { showInlineMessage(releaseForm, 'Enter your full name.', document.getElementById('release-signer-name')); return; }
+          if (signerPhone.replace(/\D/g, '').length < 10) { showInlineMessage(releaseForm, 'Enter the full 10-digit phone number you signed up with.', document.getElementById('release-signer-phone')); return; }
+          showInlineMessage(releaseForm, '');
+          const confirmBtn = document.getElementById('confirm-release-btn');
+          confirmBtn.disabled = true;
           try {
             const delRes = await fetch(`/api/signup/food/${performerFoodSignup.signup_id}`, {
               method: 'DELETE', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ signer_name: signerName, signer_phone: signerPhone })
             });
-            if (!delRes.ok) throw new Error((await delRes.json()).detail || 'Could not release dish.');
+            if (!delRes.ok) throw new Error((await delRes.json().catch(() => ({}))).detail || 'Could not release dish.');
             await loadFoodCatalog();
             await checkPerformerFoodStatus(selectedPerformer);
             showToast('Dish released.', 'success');
           } catch (e) {
-            alert(e.message || 'We could not release your dish. Please try again.');
+            confirmBtn.disabled = false;
+            showInlineMessage(releaseForm, e.message || 'We could not release your dish. Please try again.');
           }
         });
 
@@ -208,6 +241,11 @@ function openFoodSelector(preselectItemId = null, prefillDesc = '') {
   const dishInput = document.getElementById('food-dish-input');
 
   dishInput.value = prefillDesc || '';
+  const nameField = document.getElementById('food-signer-name');
+  const phoneField = document.getElementById('food-signer-phone');
+  if (nameField) nameField.value = selectedPerformer || '';
+  if (phoneField) phoneField.value = '';
+  showInlineMessage(selectorCard, '');
 
   // Render food groups and items
   let html = '';
