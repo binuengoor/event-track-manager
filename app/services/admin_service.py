@@ -1,7 +1,6 @@
 import json
 import logging
 import os
-from urllib.parse import urlsplit
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 
@@ -12,6 +11,7 @@ from app.services import activity_log
 from app.services.backup_service import backup_service
 from app.services import presets as preset_lib
 from app.utils.age_groups import normalize_age_groups
+from app.schemas import VALID_STATUSES, check_event_datetime, check_field_limits, check_http_url
 
 logger = logging.getLogger("admin-service")
 
@@ -198,6 +198,10 @@ class AdminService:
         "doors_open_time", "post_event_link_url", "event_passcode",
         "entry_id_prefix", "live_order_by", "event_id", "venue", "time_range", "active_preset", "announcement",
     }
+    URL_SETTINGS = {  # key: (label, relative paths allowed)
+        "post_event_link_url": ("Post-event link", False), "payment_url": ("Payment link", False),
+        "external_link_url": ("Sign-up sheet link", False), "event_poster_url": ("Poster URL", True),
+    }
     WIZARD_BASICS_LIMITS = {
         "event_name": 60, "event_subtitle": 80, "event_start_time": 100,
         "event_time_range": 100, "event_venue": 200,
@@ -314,22 +318,11 @@ class AdminService:
                     v = v.strip()
                     if len(v) > 100:
                         raise ValueError("Event passcode cannot exceed 100 characters.")
-                if k == "post_event_link_url":
-                    v = v.strip()
-                    if len(v) > 2048:
-                        raise ValueError("Post-event link URL cannot exceed 2048 characters.")
-                    if v:
-                        if any(char.isspace() or ord(char) < 32 for char in v):
-                            raise ValueError("Post-event link must be a valid HTTP or HTTPS URL.")
-                        try:
-                            parts = urlsplit(v)
-                            valid = (parts.scheme.lower() in ("http", "https") and bool(parts.hostname)
-                                     and parts.username is None and parts.password is None)
-                            _ = parts.port
-                        except ValueError:
-                            valid = False
-                        if not valid:
-                            raise ValueError("Post-event link must be a valid HTTP or HTTPS URL.")
+                if k in self.URL_SETTINGS:
+                    label, allow_relative = self.URL_SETTINGS[k]
+                    v = check_http_url(v, label, allow_relative)
+                if k in ("event_start_time", "event_date_time"):
+                    v = check_event_datetime(v, "Event start time")
                 if len(v) > 5000:
                     raise ValueError(f"Setting '{k}' is too long.")
             else:
@@ -468,12 +461,26 @@ class AdminService:
 
         return perfs
 
+    @staticmethod
+    def _validate_participant_update(payload: Dict[str, Any]) -> None:
+        """Rejects blank names, unknown statuses, non-positive running-order numbers and over-long text (ValueError)."""
+        if payload.get("performer_name") is not None and not str(payload["performer_name"]).strip():
+            raise ValueError("Performer name cannot be blank.")
+        status = payload.get("performance_status")
+        if status is not None and status not in VALID_STATUSES:
+            raise ValueError(f"Status must be one of: {', '.join(VALID_STATUSES)}.")
+        seq = payload.get("sequence_order")
+        if seq is not None and seq < 1:
+            raise ValueError("Running-order numbers must be 1 or higher.")
+        check_field_limits(payload)
+
     def update_participant(self, entry_id: str, update_payload: Dict[str, Any]) -> Dict[str, Any]:
         """Handles administrative edits to a participant's entry, cascading renames and food bindings."""
         old_perf = db_service.get_performance(entry_id)
         if not old_perf:
             raise PerformanceNotFoundError("Participant/performance entry not found.")
 
+        self._validate_participant_update(update_payload)
         old_performer_name = (old_perf.get("performer_name") or "").strip()
         new_performer_name = (update_payload.get("performer_name") or "").strip()
 

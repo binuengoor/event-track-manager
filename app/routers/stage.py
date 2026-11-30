@@ -20,6 +20,8 @@ from app.schemas import (
     StatusUpdateRequest,
     PerformanceNotesRequest,
     ReorderRequest,
+    VALID_STATUSES,
+    check_running_order,
     AnnouncementRequest,
 )
 
@@ -244,9 +246,6 @@ def stage_queue(request: Request):
         raise HTTPException(status_code=500, detail="Failed to read queue")
 
 
-VALID_STATUSES = ("Uploaded", "Upcoming", "Reset", "Performed", "Done", "Skipped", "On Hold", "On Stage", "Live")
-
-
 @router.patch("/api/status/{entry_id}")
 def update_status(entry_id: str, payload: StatusUpdateRequest, _authorized: bool = Depends(require_console_enabled)):
     if payload.status not in VALID_STATUSES:
@@ -283,9 +282,18 @@ def update_performance_notes(entry_id: str, payload: PerformanceNotesRequest, _a
 
 @router.post("/api/reorder-queue")
 def reorder_queue(payload: ReorderRequest, _authorized: bool = Depends(require_console_enabled)):
+    items = [i.model_dump() for i in payload.items]
+    try:
+        check_running_order(items)
+    except ValueError as ex:
+        raise HTTPException(status_code=400, detail=str(ex))
+    known = {p.get("entry_id") for p in db_service.get_all_performances()}
+    unknown = [i["entry_id"] for i in items if i["entry_id"] not in known]
+    if unknown:
+        raise HTTPException(status_code=400, detail=f"Unknown entry: {unknown[0]}.")
     try:
         updated = event_service.update_sequence_orders(
-            [i.model_dump() for i in payload.items],
+            items,
             push=payload.should_save_files
         )
         activity_log.log_console("console_reorder", f"{updated} act(s) moved" + (", files saved" if payload.should_save_files else ""))

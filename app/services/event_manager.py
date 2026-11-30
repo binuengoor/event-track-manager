@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 
 from app.features import feature_defaults
 from app.config import settings, get_setting
+from app.schemas import check_event_datetime
 from app.services.db_service import db_service
 from app.services.track_store import MEDIA_EXTS
 
@@ -153,6 +154,10 @@ class EventManager:
             raise EventManagerError("Give the event a name.")
         if len(name) > 80:
             raise EventManagerError("Event name is too long (80 characters max).")
+        try:
+            check_event_datetime(start_time, "Start time")
+        except ValueError as ex:
+            raise EventManagerError(str(ex))
 
         base = slugify(name)
         event_id, n = base, 1

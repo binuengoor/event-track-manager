@@ -11,7 +11,7 @@ from app.services.backup_service import backup_service
 from app.privacy import NamePrivacy
 from app.utils.name_matcher import names_match, split_signer_names
 from app.utils.age_groups import normalize_age_groups
-from app.schemas import SignupRequest, PerformanceUpdateRequest, FamilyDishCheckRequest, validate_phone, normalize_phone_digits
+from app.schemas import SignupRequest, PerformanceUpdateRequest, FamilyDishCheckRequest, validate_phone, normalize_phone_digits, check_field_limits
 
 logger = logging.getLogger("registration-service")
 
@@ -147,6 +147,14 @@ class RegistrationService:
         clean_name = payload.performer_name.strip()
         if not clean_name:
             raise RegistrationError("Name is required.")
+        try:  # same limits as the guest edit form
+            check_field_limits(payload.model_dump(exclude={"performances", "food_signup"}))
+            for item in payload.performances:
+                check_field_limits(item.model_dump())
+            if payload.food_signup:
+                check_field_limits(payload.food_signup.model_dump())
+        except ValueError as ex:
+            raise RegistrationError(str(ex))
         roster = db_service.get_all_performances()
         privacy = NamePrivacy(roster)
         try:
