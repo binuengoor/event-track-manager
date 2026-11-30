@@ -174,7 +174,7 @@ function setupEventListeners() {
           if (selectedPerformer) handlePerformerSelected(selectedPerformer);
         }
       } catch (e) {
-        alert('Could not update to Acoustic status');
+        showToast('Could not update to Acoustic status. Please try again.', 'error');
       }
     });
   }
@@ -194,7 +194,7 @@ function setupEventListeners() {
           if (selectedPerformer) handlePerformerSelected(selectedPerformer);
         }
       } catch (e) {
-        alert('Could not switch to track upload');
+        showToast('Could not switch to track upload. Please try again.', 'error');
       }
     });
   }

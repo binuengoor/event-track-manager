@@ -101,3 +101,6 @@ html body.page-schedule {
   .sch-dishes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { .sch-progress-fill { transition: none; } }
+
+/* Long names and titles wrap inside the row */
+.sch-act-body, .sch-dish-body { min-width: 0; overflow-wrap: anywhere; }

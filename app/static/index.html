@@ -44,7 +44,7 @@
   <main id="main-content" class="me-main flex-1 w-full mx-auto">
 
     <div class="me-head">
-      <h2 id="performer-hub-title" class="me-title">My entry</h2>
+      <h1 id="performer-hub-title" class="me-title">My entry</h1>
       <p id="performer-hub-desc" class="me-desc">
         Pick your name to edit your song, upload your track or paste a link, and manage your dish.
       </p>
@@ -145,6 +145,15 @@
           <label for="food-dish-input" class="me-label">Add a note (optional)</label>
           <input type="text" id="food-dish-input" placeholder="e.g. Mild spice. Contains cashews." class="me-input">
           <p class="me-small">Shown on the food board. Handy for allergies or serving needs.</p>
+        </div>
+        <div class="me-field">
+          <label for="food-signer-name" class="me-label">Your name</label>
+          <input type="text" id="food-signer-name" maxlength="150" autocomplete="name" class="me-input">
+        </div>
+        <div class="me-field">
+          <label for="food-signer-phone" class="me-label">Your phone number</label>
+          <input type="tel" id="food-signer-phone" maxlength="40" autocomplete="tel" inputmode="tel" class="me-input" placeholder="(555) 123-4567">
+          <p class="me-small">The name and phone you signed up with. You will need them to change or release this dish later.</p>
         </div>
         <div class="me-actions">
           <button type="button" id="cancel-food-btn" class="me-btn">Cancel</button>
@@ -361,7 +370,7 @@
         <input type="hidden" id="edit-entry-id">
         <div class="me-field">
           <label for="edit-song-title" class="me-label">Song Title *</label>
-          <input type="text" id="edit-song-title" required class="me-input">
+          <input type="text" id="edit-song-title" maxlength="150" required class="me-input">
           <div id="edit-song-dup-warning" class="hidden me-warnbox"></div>
         </div>
         <div class="me-field">
@@ -374,7 +383,7 @@
         </div>
         <div id="edit-partner-row" class="hidden me-field">
           <label for="edit-partner-name" class="me-label">Partner Name</label>
-          <input type="text" id="edit-partner-name" class="me-input">
+          <input type="text" id="edit-partner-name" maxlength="100" class="me-input">
           <div id="edit-partner-dup-box" class="hidden me-warnbox">
             <span class="me-warnbox-title">Matching registered participants:</span>
             <div id="edit-partner-matched-list" class="me-chips"></div>
@@ -395,12 +404,12 @@
 
         <div class="me-field">
           <label for="edit-movie-name" class="me-label">Movie / Album Name (Optional)</label>
-          <input type="text" id="edit-movie-name" placeholder="e.g. Sarvam Maya" class="me-input">
+          <input type="text" id="edit-movie-name" maxlength="150" placeholder="e.g. Sarvam Maya" class="me-input">
         </div>
 
         <div class="me-field">
           <label for="edit-stage-notes" class="me-label">Replace stage / technical notes (optional)</label>
-          <input type="text" id="edit-stage-notes" placeholder="e.g. Needs 2 wireless mics, acoustic guitar DI" class="me-input">
+          <input type="text" id="edit-stage-notes" maxlength="500" placeholder="e.g. Needs 2 wireless mics, acoustic guitar DI" class="me-input">
           <p class="me-small">Existing notes are private. Leave blank to keep them.</p>
           <label class="me-check"><input type="checkbox" id="clear-stage-notes"><span>Clear existing notes</span></label>
         </div>
@@ -414,6 +423,12 @@
             <small>Live instruments only. Track upload requirement will be waived.</small>
           </span>
         </label>
+
+        <div id="edit-verify-row" class="hidden me-field">
+          <label for="edit-verify-phone" class="me-label">Last 4 digits of your registered phone number</label>
+          <input type="text" id="edit-verify-phone" inputmode="numeric" maxlength="4" autocomplete="off" class="me-input">
+          <p class="me-small">Edit verification is on for this event. Enter the digits, then save again.</p>
+        </div>
 
         <div class="me-actions">
           <button type="button" id="cancel-edit-btn" class="me-btn">Cancel</button>
@@ -435,7 +450,7 @@
       <form id="rename-performer-form" class="me-stack">
         <div class="me-field">
           <label for="new-performer-name-input" class="me-label">New Participant Name *</label>
-          <input type="text" id="new-performer-name-input" required class="me-input">
+          <input type="text" id="new-performer-name-input" maxlength="150" required class="me-input">
           <p class="me-small">This will update your name across all your performances and potluck contributions.</p>
         </div>
         <div id="rename-error-msg" class="hidden me-formerror" role="alert"></div>
@@ -474,7 +489,7 @@
         <div id="add-perf-partner-row" class="hidden me-stack">
           <div class="me-field">
             <label for="add-perf-partner" class="me-label">Duet / Group Partner(s) *</label>
-            <input type="text" id="add-perf-partner" list="add-perf-partner-list" placeholder="Choose registered participant or type name" class="me-input">
+            <input type="text" id="add-perf-partner" maxlength="100" list="add-perf-partner-list" placeholder="Choose registered participant or type name" class="me-input">
             <datalist id="add-perf-partner-list"></datalist>
             <div id="add-perf-partner-dup-box" class="hidden me-warnbox">
               <span class="me-warnbox-title">Matching registered participants:</span>
@@ -491,18 +506,18 @@
 
         <div class="me-field">
           <label for="add-perf-song-title" class="me-label">Song Title *</label>
-          <input type="text" id="add-perf-song-title" required placeholder="e.g. Kannalane" class="me-input">
+          <input type="text" id="add-perf-song-title" maxlength="150" required placeholder="e.g. Kannalane" class="me-input">
           <div id="add-perf-song-dup-warning" class="hidden me-warnbox"></div>
         </div>
 
         <div class="me-field">
           <label for="add-perf-movie-name" class="me-label">Movie / Album Name (Optional)</label>
-          <input type="text" id="add-perf-movie-name" placeholder="e.g. Bombay" class="me-input">
+          <input type="text" id="add-perf-movie-name" maxlength="150" placeholder="e.g. Bombay" class="me-input">
         </div>
 
         <div class="me-field">
           <label for="add-perf-stage-notes" class="me-label">Stage Notes / Special Requests (Optional)</label>
-          <input type="text" id="add-perf-stage-notes" placeholder="e.g. 2 wireless mics needed" class="me-input">
+          <input type="text" id="add-perf-stage-notes" maxlength="500" placeholder="e.g. 2 wireless mics needed" class="me-input">
         </div>
 
         <label class="me-check me-check-box">

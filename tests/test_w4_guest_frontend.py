@@ -74,7 +74,8 @@ def test_signup_offers_perform_dish_both_with_stepper_and_inline_errors():
     errors = re.findall(r'<p id="err-[a-z-]+"[^>]*>', html)
     assert len(errors) >= 8
     for tag in errors:
-        assert 'role="alert"' in tag and 'aria-live="polite"' in tag
+        # Inline errors are plain text tied to the field by aria-describedby; only the summary announces (M-12).
+        assert 'role="alert"' not in tag and 'aria-live' not in tag
     # Partner fields live in the act step and start hidden; so does the guardian block.
     assert 'id="partner-box" class="gf-field" hidden' in html
     assert 'id="guardian-container" class="gf-box" hidden' in html
@@ -168,7 +169,7 @@ def test_dish_boards_say_yours_for_the_owner_and_release_asks_to_confirm():
     assert 'Yours' in board and 'Taken' in board
     entry = read(JS / 'intake.js')
     assert "isOwn ? 'Yours' : 'Open'" in entry
-    assert 'confirm(`Release' in entry
+    assert 'id="release-food-form"' in entry and 'Release &ldquo;' in entry   # inline confirm, no native dialog
 
 
 # ---------------------------------------------------------------------------------------- redirects and rendering

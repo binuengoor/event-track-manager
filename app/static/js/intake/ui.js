@@ -19,6 +19,26 @@ function showError(msg, opts = {}) {
   if (window.lucide) lucide.createIcons();
 }
 
+// Inline message inside a form or card (replaces alert()). role="alert" announces it once; focusEl is optional.
+function showInlineMessage(host, msg, focusEl) {
+  const el = typeof host === 'string' ? document.getElementById(host) : host;
+  if (!el) { if (msg) showToast(msg, 'error'); return; }
+  let box = el.querySelector(':scope > .me-inline-msg');
+  if (!box) {
+    box = document.createElement('p');
+    box.className = 'me-formerror me-inline-msg';
+    box.setAttribute('role', 'alert');
+    box.hidden = true;
+    el.insertBefore(box, el.querySelector(':scope > .me-actions'));
+  }
+  box.textContent = msg || '';
+  box.hidden = !msg;
+  if (msg) {
+    if (focusEl) focusEl.focus();
+    box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+}
+
 function hideError() {
   document.getElementById('error-card').classList.add('hidden');
 }

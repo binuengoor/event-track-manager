@@ -96,8 +96,8 @@
 
         <div class="gf-field">
           <label id="performer-name-label" for="performer-name" class="gf-label">Your name</label>
-          <input type="text" id="performer-name" class="gf-input" autocomplete="name" placeholder="e.g. Maya Nair" aria-describedby="err-performer-name name-lookup-box" required>
-          <p id="err-performer-name" class="gf-error" role="alert" aria-live="polite" hidden></p>
+          <input type="text" id="performer-name" class="gf-input" maxlength="150" autocomplete="name" placeholder="e.g. Maya Nair" aria-describedby="err-performer-name name-lookup-box" required>
+          <p id="err-performer-name" class="gf-error" hidden></p>
           <div id="name-lookup-box" class="gf-box" hidden>
             <p id="name-lookup-text" class="m-0"></p>
             <div id="name-lookup-actions" class="gf-box-actions"></div>
@@ -107,14 +107,14 @@
         <div id="phone-field" class="gf-field">
           <label for="contact-info" class="gf-label"><span>Phone</span> <span class="su-hint">For event coordination</span></label>
           <input type="tel" id="contact-info" class="gf-input" autocomplete="tel" inputmode="tel" placeholder="(555) 123-4567" aria-describedby="err-contact-info phone-note" required>
-          <p id="err-contact-info" class="gf-error" role="alert" aria-live="polite" hidden></p>
+          <p id="err-contact-info" class="gf-error" hidden></p>
           <p id="phone-note" class="gf-note" hidden></p>
         </div>
 
         <fieldset id="age-group-wrap" class="gf-fieldset" aria-describedby="err-age-group">
           <legend class="gf-label">Age group</legend>
           <div id="age-group-options" class="gf-radio-row"></div>
-          <p id="err-age-group" class="gf-error" role="alert" aria-live="polite" hidden></p>
+          <p id="err-age-group" class="gf-error" hidden></p>
         </fieldset>
 
         <div id="guardian-container" class="gf-box" hidden>
@@ -122,13 +122,13 @@
           <div class="su-guardian-grid">
             <div class="gf-field">
               <label for="guardian-name" class="gf-label">Guardian name</label>
-              <input type="text" id="guardian-name" class="gf-input" autocomplete="off" aria-describedby="err-guardian-name">
-              <p id="err-guardian-name" class="gf-error" role="alert" aria-live="polite" hidden></p>
+              <input type="text" id="guardian-name" class="gf-input" maxlength="100" autocomplete="off" aria-describedby="err-guardian-name">
+              <p id="err-guardian-name" class="gf-error" hidden></p>
             </div>
             <div class="gf-field">
               <label for="guardian-phone" class="gf-label">Guardian phone</label>
               <input type="tel" id="guardian-phone" class="gf-input" autocomplete="off" inputmode="tel" aria-describedby="err-guardian-phone">
-              <p id="err-guardian-phone" class="gf-error" role="alert" aria-live="polite" hidden></p>
+              <p id="err-guardian-phone" class="gf-error" hidden></p>
             </div>
           </div>
           <label class="su-check">
@@ -155,12 +155,12 @@
 
         <div class="gf-field">
           <label for="song-title" class="gf-label">Song title</label>
-          <input type="text" id="song-title" class="gf-input" placeholder="Optional now, you can add it later" aria-describedby="song-dup-box">
+          <input type="text" id="song-title" class="gf-input" maxlength="150" placeholder="Optional now, you can add it later" aria-describedby="song-dup-box">
           <div id="song-dup-box" class="gf-box" role="status" hidden></div>
         </div>
         <div class="gf-field">
           <label for="movie-name" class="gf-label">Movie or album</label>
-          <input type="text" id="movie-name" class="gf-input" placeholder="Optional">
+          <input type="text" id="movie-name" class="gf-input" maxlength="150" placeholder="Optional">
         </div>
 
         <fieldset id="perf-type-wrap" class="gf-fieldset">
@@ -170,9 +170,9 @@
 
         <div id="partner-box" class="gf-field" hidden>
           <label id="partner-label" for="partner-name" class="gf-label">Partner name</label>
-          <input type="text" id="partner-name" class="gf-input" list="partner-names" autocomplete="off" aria-describedby="err-partner-name partner-match-box">
+          <input type="text" id="partner-name" class="gf-input" maxlength="100" list="partner-names" autocomplete="off" aria-describedby="err-partner-name partner-match-box">
           <datalist id="partner-names"></datalist>
-          <p id="err-partner-name" class="gf-error" role="alert" aria-live="polite" hidden></p>
+          <p id="err-partner-name" class="gf-error" hidden></p>
 
           <div id="partner-match-box" class="gf-box" role="group" aria-label="Same person?" hidden>
             <p id="partner-match-text" class="m-0"></p>
@@ -187,7 +187,7 @@
             <div class="gf-field" style="margin-top:.75rem">
               <label for="partner-phone" class="gf-label"><span>Partner phone</span> <span class="su-hint">For event coordination</span></label>
               <input type="tel" id="partner-phone" class="gf-input" inputmode="tel" autocomplete="off" placeholder="10-digit phone" aria-describedby="err-partner-phone">
-              <p id="err-partner-phone" class="gf-error" role="alert" aria-live="polite" hidden></p>
+              <p id="err-partner-phone" class="gf-error" hidden></p>
             </div>
             <fieldset class="gf-fieldset">
               <legend class="gf-label">Partner age group</legend>
@@ -197,13 +197,13 @@
             <div id="partner-guardian-box" hidden>
               <div class="gf-field">
                 <label for="partner-guardian-name" class="gf-label">Partner's guardian name</label>
-                <input id="partner-guardian-name" class="gf-input" autocomplete="off" aria-describedby="err-partner-guardian-name">
-                <p id="err-partner-guardian-name" class="gf-error" role="alert" aria-live="polite" hidden></p>
+                <input id="partner-guardian-name" class="gf-input" maxlength="100" autocomplete="off" aria-describedby="err-partner-guardian-name">
+                <p id="err-partner-guardian-name" class="gf-error" hidden></p>
               </div>
               <div class="gf-field">
                 <label for="partner-guardian-phone" class="gf-label">Partner's guardian phone</label>
                 <input id="partner-guardian-phone" type="tel" class="gf-input" inputmode="tel" autocomplete="off" aria-describedby="err-partner-guardian-phone">
-                <p id="err-partner-guardian-phone" class="gf-error" role="alert" aria-live="polite" hidden></p>
+                <p id="err-partner-guardian-phone" class="gf-error" hidden></p>
               </div>
             </div>
           </div>
@@ -211,7 +211,7 @@
 
         <div class="gf-field">
           <label for="stage-notes" class="gf-label">Note for the sound team</label>
-          <input type="text" id="stage-notes" class="gf-input" placeholder="e.g. Needs 2 wireless mics (only the sound team sees this)">
+          <input type="text" id="stage-notes" class="gf-input" maxlength="500" placeholder="e.g. Needs 2 wireless mics">
         </div>
 
         <label class="su-check">
@@ -246,7 +246,7 @@
             <label for="family-dish-last4" class="gf-label">Last 4 digits of the phone number on that dish</label>
             <input type="text" id="family-dish-last4" class="gf-input" inputmode="numeric" maxlength="4" placeholder="e.g. 1234">
           </div>
-          <p id="err-family-dish" class="gf-error" role="alert" aria-live="polite" hidden></p>
+          <p id="err-family-dish" class="gf-error" hidden></p>
           <button type="button" id="family-dish-cancel-btn" class="su-link-btn">Back to open dishes</button>
         </div>
         <p id="food-open-intro" class="gf-muted su-dish-intro"><span id="food-open-count"></span> <span id="food-serving-note-text"></span></p>
@@ -254,7 +254,7 @@
           <legend class="gf-label">Open dish slots</legend>
           <div id="food-category-filters" class="su-food-filters" role="group" aria-label="Filter dishes by category" hidden></div>
           <div id="food-groups-container"></div>
-          <p id="err-food" class="gf-error" role="alert" aria-live="polite" hidden></p>
+          <p id="err-food" class="gf-error" hidden></p>
         </fieldset>
         <div id="selected-food-box" class="gf-field" hidden>
           <p id="food-filter-selection-note" class="gf-note" hidden></p>
@@ -265,7 +265,7 @@
         <button type="button" id="add-song-btn" class="su-link-btn" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Want to sing too? Add a song</button>
       </section>
 
-      <p id="form-error" class="gf-form-error" role="alert" aria-live="polite" hidden></p>
+      <p id="form-error" class="gf-form-error" role="alert" hidden></p>
 
       <div class="gf-actions">
         <button type="submit" id="submit-btn" class="gf-btn gf-btn-primary"><span id="submit-btn-text">Continue</span></button>
@@ -278,7 +278,7 @@
     <section id="signup-done" class="gf-done" aria-labelledby="done-title" tabindex="-1" hidden>
       <div class="su-done-head">
         <span class="su-done-check" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span>
-        <h1 id="done-title">You are signed up</h1>
+        <h2 id="done-title">You are signed up</h2>
         <div id="done-entry-ids"></div>
         <p id="done-message" class="gf-muted"></p>
       </div>

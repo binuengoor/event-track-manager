@@ -170,7 +170,7 @@ function setupAddPerformanceModal() {
     checkPartnerPhoneVisibility();
   });
 
-  const closeModal = () => modal.classList.add('hidden');
+  const closeModal = () => { showInlineMessage(form, ''); modal.classList.add('hidden'); };
   closeBtn?.addEventListener('click', closeModal);
   cancelBtn?.addEventListener('click', closeModal);
 
@@ -187,13 +187,14 @@ function setupAddPerformanceModal() {
     const partnerPhoneInput = document.getElementById('add-perf-partner-phone');
     const partnerPhone = partnerPhoneInput ? partnerPhoneInput.value.trim() : '';
 
+    showInlineMessage(form, '');
     if (!songTitle) {
-      alert('Please enter a song title.');
+      showInlineMessage(form, 'Please enter a song title.', document.getElementById('add-perf-song-title'));
       return;
     }
 
     if (type !== 'Solo' && !partnerName) {
-      alert('Please enter a partner name for a Duet or Group performance.');
+      showInlineMessage(form, 'Please enter a partner name for a Duet or Group performance.', document.getElementById('add-perf-partner'));
       return;
     }
 
@@ -201,13 +202,11 @@ function setupAddPerformanceModal() {
       const isRegistered = getRegisteredPerformersList().some(n => n.toLowerCase() === partnerName.toLowerCase());
       if (!isRegistered) {
         if (!partnerPhone) {
-          alert('Please enter a phone number for your duet partner so organizers can identify them.');
-          if (partnerPhoneInput) partnerPhoneInput.focus();
+          showInlineMessage(form, 'Please enter a phone number for your duet partner so organizers can identify them.', partnerPhoneInput);
           return;
         }
         if (partnerPhone.replace(/\D/g, '').length < 10) {
-          alert('Please enter a valid 10-digit phone number for your duet partner.');
-          if (partnerPhoneInput) partnerPhoneInput.focus();
+          showInlineMessage(form, 'Please enter a valid 10-digit phone number for your duet partner.', partnerPhoneInput);
           return;
         }
       }
@@ -254,7 +253,7 @@ function setupAddPerformanceModal() {
         }
       }
     } catch (err) {
-      alert(`Error: ${err.message}`);
+      showInlineMessage(form, err.message || 'Could not add this performance. Please try again.');
     } finally {
       if (submitBtn) {
         submitBtn.disabled = false;

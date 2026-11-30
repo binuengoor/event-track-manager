@@ -57,8 +57,12 @@ function setupEditModalEvents() {
     const isAcousticChecked = document.getElementById('edit-acoustic-check')?.checked;
     const partnerPhone = document.getElementById('edit-partner-phone')?.value.trim() || '';
 
+    const verifyRow = document.getElementById('edit-verify-row');
+    const verifyInput = document.getElementById('edit-verify-phone');
+    showInlineMessage(form, '');
+
     if (perfType === 'Duet' && partnerPhone && partnerPhone.replace(/\D/g, '').length < 10) {
-      alert('Please enter a valid 10-digit phone number for the partner.');
+      showInlineMessage(form, 'Please enter a valid 10-digit phone number for the partner.', document.getElementById('edit-partner-phone'));
       return;
     }
 
@@ -67,59 +71,41 @@ function setupEditModalEvents() {
     saveBtn.textContent = 'Saving...';
 
     try {
+      const body = {
+        song_title: songTitle,
+        performance_type: typeChanged ? perfType : undefined,
+        partner_name: typeChanged || (perfType === 'Duet' && partnerChanged) || (perfType === 'Group' && groupChanged)
+          ? (perfType === 'Duet' ? partnerName : (perfType === 'Group' ? groupMembers : '')) : undefined,
+        partner_phone: perfType === 'Duet' && partnerPhone ? partnerPhone : undefined,
+        group_members: perfType === 'Group' ? groupMembers : '',
+        movie_name: movieName,
+        stage_notes: clearStageNotes ? '' : (stageNotes || undefined),
+        youtube_url: ytUrl,
+        track_status: isAcousticChecked ? 'Acoustic' : (selectedEntry && selectedEntry.track_status === 'Acoustic' ? 'Pending' : undefined)
+      };
+      const last4 = verifyInput ? verifyInput.value.trim() : '';
+      if (last4) {
+        body.signer_name = selectedPerformer || '';
+        body.signer_phone = last4;
+      }
       const res = await fetch(`/api/signup/performance/${entryId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          song_title: songTitle,
-          performance_type: typeChanged ? perfType : undefined,
-          partner_name: typeChanged || (perfType === 'Duet' && partnerChanged) || (perfType === 'Group' && groupChanged)
-            ? (perfType === 'Duet' ? partnerName : (perfType === 'Group' ? groupMembers : '')) : undefined,
-          partner_phone: perfType === 'Duet' && partnerPhone ? partnerPhone : undefined,
-          group_members: perfType === 'Group' ? groupMembers : '',
-          movie_name: movieName,
-          stage_notes: clearStageNotes ? '' : (stageNotes || undefined),
-          youtube_url: ytUrl,
-          track_status: isAcousticChecked ? 'Acoustic' : (selectedEntry && selectedEntry.track_status === 'Acoustic' ? 'Pending' : undefined)
-        })
+        body: JSON.stringify(body)
       });
 
       if (!res.ok) {
-        const err = await res.json();
-        if (res.status === 403 && (err.detail || '').includes('Name and phone do not match')) {
-          const phoneLast4 = prompt('Edit verification is enabled. Enter the last 4 digits of your registered phone number:');
-          if (phoneLast4) {
-            const retryRes = await fetch(`/api/signup/performance/${entryId}`, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                song_title: songTitle,
-                performance_type: typeChanged ? perfType : undefined,
-                partner_name: typeChanged || (perfType === 'Duet' && partnerChanged) || (perfType === 'Group' && groupChanged)
-                  ? (perfType === 'Duet' ? partnerName : (perfType === 'Group' ? groupMembers : '')) : undefined,
-                partner_phone: perfType === 'Duet' && partnerPhone ? partnerPhone : undefined,
-                group_members: perfType === 'Group' ? groupMembers : '',
-                movie_name: movieName,
-                stage_notes: clearStageNotes ? '' : (stageNotes || undefined),
-                youtube_url: ytUrl,
-                track_status: isAcousticChecked ? 'Acoustic' : (selectedEntry && selectedEntry.track_status === 'Acoustic' ? 'Pending' : undefined),
-                signer_name: selectedPerformer || '',
-                signer_phone: phoneLast4.trim()
-              })
-            });
-            if (retryRes.ok) {
-              hideModal();
-              await loadPerformances();
-              if (selectedPerformer) {
-                handlePerformerSelected(selectedPerformer);
-              }
-              return;
-            }
-            const retryErr = await retryRes.json();
-            throw new Error(retryErr.detail || 'Verification failed');
-          }
+        const err = await res.json().catch(() => ({}));
+        const detail = typeof err.detail === 'string' ? err.detail : '';
+        if (res.status === 403 && detail.includes('Name and phone do not match') && verifyRow) {
+          // Edit verification is on: ask for the last 4 digits inline, then the guest saves again.
+          verifyRow.classList.remove('hidden');
+          showInlineMessage(form, last4
+            ? 'Those digits do not match this entry. Check the last 4 digits of the phone number you signed up with.'
+            : 'Edit verification is on. Enter the last 4 digits of your registered phone number, then save again.', verifyInput);
+          return;
         }
-        throw new Error(err.detail || 'Could not update performance');
+        throw new Error(detail || 'Could not update performance');
       }
 
       hideModal();
@@ -128,7 +114,7 @@ function setupEditModalEvents() {
         handlePerformerSelected(selectedPerformer);
       }
     } catch (err) {
-      alert(err.message || 'Error updating song details');
+      showInlineMessage(form, err.message || 'Error updating song details');
     } finally {
       saveBtn.disabled = false;
       saveBtn.textContent = 'Save Changes';
@@ -152,6 +138,10 @@ function openEditSongModal(song) {
   }
   perfTypeSelect.value = song.performance_type || 'Solo';
   const editForm = document.getElementById('edit-song-form');
+  showInlineMessage(editForm, '');
+  document.getElementById('edit-verify-row')?.classList.add('hidden');
+  const verifyField = document.getElementById('edit-verify-phone');
+  if (verifyField) verifyField.value = '';
   editForm.dataset.initialType = perfTypeSelect.value;
   editForm.dataset.initialPartner = song.partner_name || '';
   editForm.dataset.initialGroup = song.performance_type === 'Group' ? (song.partner_name || '') : '';
