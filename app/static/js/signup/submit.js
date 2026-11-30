@@ -204,7 +204,15 @@ async function submitSignup() {
     try { localStorage.setItem(NAME_KEY, payload.performer_name); } catch (_) { /* private mode */ }
     showDone(data, payload);
   } catch (err) {
-    showFormError(err.message || "Sign-up did not go through. Please try again.");
+    const msg = err.message || "Sign-up did not go through. Please try again.";
+    if (/group members who are juniors/i.test(msg) && steps().includes("act")) {
+      // The member names live on the song step: reopen it and flag the field (also lists it in the error summary).
+      goToStep("act");
+      setErr("partner-name", msg);
+      $("partner-name")?.focus();
+    } else {
+      showFormError(msg);
+    }
   } finally {
     btn.disabled = false;
     text.textContent = label;

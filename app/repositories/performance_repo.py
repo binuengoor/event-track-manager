@@ -162,7 +162,7 @@ class PerformanceRepository(BaseRepository):
         if not updates:
             return False
 
-        if "song_title" in fields:
+        if fields.get("song_title") is not None:  # an omitted title (None) must not reset the missing flag
             song_val = fields["song_title"]
             is_missing = 1 if is_placeholder_song_title(song_val) else 0
             updates.append("is_song_name_missing = ?")

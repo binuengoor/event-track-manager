@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import shutil
 import subprocess
@@ -359,6 +360,30 @@ class AudioWorkflowService:
             raise InvalidAudioError("Unplayable media file: its duration is 0 seconds or corrupted.")
         return duration
 
+    SILENCE_MAX_VOLUME_DB = -60.0   # a file whose loudest sample is below this is effectively silent
+
+    def _max_volume_db(self, path: str) -> Optional[float]:
+        """Loudest sample (dB) from ffmpeg's volumedetect. None when ffmpeg is unavailable, fails, or the file has no audio."""
+        if not shutil.which("ffmpeg"):
+            return None
+        try:
+            proc = subprocess.run(
+                ["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-vn", "-af", "volumedetect", "-f", "null", "-"],
+                capture_output=True, text=True, timeout=120,
+            )
+        except (OSError, subprocess.SubprocessError) as ex:
+            logger.warning("Silence check could not be run for %s: %s", os.path.basename(path), ex)
+            return None
+        if proc.returncode != 0:
+            return None
+        match = re.search(r"max_volume:\s*(-?inf|-?[\d.]+)\s*dB", proc.stderr or "")
+        if not match:
+            return None
+        try:
+            return float(match.group(1))
+        except ValueError:
+            return None
+
     def _verify_audio(self, cache_path: str) -> str:
         """Verifies that the generated audio/video file is playable and returns its duration as mm:ss."""
         display, duration_s = self._verify_audio_details(cache_path)
@@ -384,6 +409,11 @@ class AudioWorkflowService:
             if not length or length <= 0:
                 self._discard(cache_path)
                 raise InvalidAudioError("Unplayable audio file: Audio duration is 0 seconds or corrupted.")
+
+            max_volume = self._max_volume_db(cache_path)
+            if max_volume is not None and max_volume < self.SILENCE_MAX_VOLUME_DB:
+                self._discard(cache_path)
+                raise InvalidAudioError("This file looks silent. Please check the recording and upload a track that has sound.")
 
             sec = int(length)
             duration_s = float(probed_duration if probed_duration and probed_duration > 0 else length)
