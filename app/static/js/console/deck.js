@@ -5,7 +5,7 @@ import { confirmIfPlaying } from "./disruption.js";
 import { actionReachedServer, beginAction, enqueueOfflineAction } from "./offline-sync.js";
 import { resetPlayerBar, updatePlayerBarNotes, updatePlayerBarState } from "./player-bar.js";
 import { broadcastStageMonitor, relayLiveSoon } from "./stage-sync.js";
-import { getAuthHeaders, showToast } from "./util.js";
+import { authedFetch, getAuthHeaders, showToast } from "./util.js";
 import { getCachedTrack, saveCachedTrack } from "./vault-store.js";
 import { updateVaultStatusDisplay } from "./vault-ui.js";
 
@@ -36,7 +36,7 @@ export async function uncueTrack() {
     }
 
     try {
-      const res = await fetch('/api/clear-active', {
+      const res = await authedFetch('/api/clear-active', {
         method: 'POST',
         headers: getAuthHeaders()
       });
@@ -45,6 +45,7 @@ export async function uncueTrack() {
       relayLiveSoon();
       showToast(`✓ Uncued "${songName}". Live Program restored to countdown.`);
     } catch (err) {
+      if (err.isAuth) { showToast('Not signed in: uncue was not sent. Sign in and try again.', 'error'); return; }
       if (!await enqueueOfflineAction('uncue', null, {}, action)) return;
       showToast(`Uncued locally (network error, will sync when online)`, 'warning');
     }
@@ -298,13 +299,14 @@ export function cueTrack(item, autoPlay = false, isRestoration = false) {
       const action = beginAction();
       if (navigator.onLine) {
         try {
-          const response = await fetch(`/api/set-active/${item.entry_id}`, {
+          const response = await authedFetch(`/api/set-active/${item.entry_id}`, {
             method: 'POST', headers: getAuthHeaders()
           });
           if (!response.ok) throw new Error('Failed to set active act');
           actionReachedServer('set_active', item.entry_id, action);
           relayLiveSoon();
         } catch (error) {
+          if (error.isAuth) { showToast('Not signed in: cue was not sent. Sign in and cue again.', 'error'); return; }
           await enqueueOfflineAction('set_active', item.entry_id, {}, action);
         }
       } else {

@@ -2,7 +2,7 @@ import { S, hooks } from "./state.js";
 import { actionReachedServer, beginAction, enqueueOfflineAction, persistQueueSnapshot } from "./offline-sync.js";
 import { updatePlayerBarNotes, updatePlayerBarState } from "./player-bar.js";
 import { relayLiveSoon } from "./stage-sync.js";
-import { getAuthHeaders, showToast } from "./util.js";
+import { authedFetch, getAuthHeaders, showToast } from "./util.js";
 
 export async function updateStatus(entryId, newStatus) {
   let normalizedPerfStatus = 'Upcoming';
@@ -36,7 +36,7 @@ export async function updateStatus(entryId, newStatus) {
   }
 
   try {
-    const res = await fetch(`/api/status/${entryId}`, {
+    const res = await authedFetch(`/api/status/${entryId}`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -50,6 +50,7 @@ export async function updateStatus(entryId, newStatus) {
     try { relayLiveSoon(); } catch (relayError) { /* relay is best effort and must never turn a saved change into an offline one */ }
     showToast(`✓ Updated ${target ? target.performer_name : entryId} status to ${normalizedPerfStatus}`);
   } catch (err) {
+    if (err.isAuth) { showToast('Not signed in: change was not saved. Sign in and try again.', 'error'); return; }
     if (!await enqueueOfflineAction('update_status', entryId, { status: normalizedPerfStatus }, action)) return;
     showToast(`Saved locally (network error, will sync when online)`, 'warning');
   }
@@ -75,7 +76,7 @@ export async function updateStageNotes(entryId, notes) {
   }
 
   try {
-    const res = await fetch(`/api/performance-notes/${entryId}`, {
+    const res = await authedFetch(`/api/performance-notes/${entryId}`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -89,6 +90,7 @@ export async function updateStageNotes(entryId, notes) {
     actionReachedServer('stage_notes', entryId, action);
     showToast(data.stage_notes ? '✓ Stage note updated' : '✓ Stage note cleared');
   } catch (err) {
+    if (err.isAuth) { showToast('Not signed in: note was not saved. Sign in and try again.', 'error'); return; }
     if (!await enqueueOfflineAction('stage_notes', entryId, { notes: notes }, action)) return;
     showToast('Saved locally (network error, will sync when online)', 'warning');
   }

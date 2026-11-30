@@ -181,6 +181,7 @@ function moreItems() {
     { icon: "swap", title: "Switch event", subId: "ad-more-event-sub", sub: "Switch or create an event", run: click("manage-events-btn") },
     { icon: "console", title: "Open Console", sub: "Sound booth view", href: "/console" },
     { icon: "screen", title: "Open Live screen", sub: "Venue screen", href: "/live" },
+    { icon: "screen", title: "Open Run sheet", sub: "Phone-sized running order", href: "/run-sheet" },
     { icon: "screen", title: "Open Stage monitor", sub: "Performers' screen", href: "/console/stage-monitor" },
     { icon: "lock", title: "Admin sign out", sub: "Sign out on this device", run: () => {
       fetch("/api/auth/logout", { method: "POST" }).catch(() => {}).then(() => {

@@ -6,7 +6,7 @@ import { updatePlayerBarState } from "./player-bar.js";
 import { applyFilter, renderQueueList, updateQueueStatsSummary } from "./queue-render.js";
 import { adoptServerAnnouncement, screens } from "./stage-sync.js";
 import { setDirtyState, updateSyncStatusBadge } from "./sync-order.js";
-import { getAuthHeaders, showToast } from "./util.js";
+import { getAuthHeaders, showToast, signInCompleted } from "./util.js";
 import { autoVaultSync, updateVaultStatusDisplay } from "./vault-ui.js";
 import { hooks } from "./state.js";
 
@@ -84,6 +84,7 @@ export function setupAuth() {
       S.signedIn = true;
       localStorage.setItem('paattukoottam_pin', pin);
       hideAuthModal();
+      signInCompleted(); // retries any action that was waiting on the PIN
       await loadQueue();
     } catch (err) {
       errorMsg.textContent = 'Could not sign in. Check the connection and try again.';
@@ -106,8 +107,9 @@ export function hideAuthModal() {
 
 export async function testAuthAndLoad() {
   try {
-    const res = await fetch('/api/stage-queue', { headers: getAuthHeaders() });
-    if (res.status === 401 || res.status === 429) {
+    // /api/stage-queue is public, so it cannot tell us we are signed out. Probe an admin-only endpoint.
+    const res = await fetch('/api/auth/pin-status', { headers: getAuthHeaders() });
+    if (res.status === 401 || res.status === 403 || res.status === 429) {
       showAuthModal();
       if (res.status === 429) {
         const failure = await describeLoginFailure(res);
@@ -227,3 +229,4 @@ export async function loadQueue(silent = false) {
 }
 
 hooks.loadQueue = loadQueue;
+hooks.showAuthModal = showAuthModal;
