@@ -103,3 +103,29 @@ def test_edit_performance_respects_partner_max_performances(client):
     })
     assert edit_res.status_code == 400
     assert "Registration exceeds limit" in edit_res.json()["detail"]
+
+
+def test_marking_no_track_needed_keeps_the_song_title(client):
+    import uuid
+    from app.services.db_service import db_service
+    name = f"Acoustic Keep {uuid.uuid4().hex[:6]}"
+    res = client.post("/api/signup", json={"performer_name": name, "contact_info": "555-444-6666", "age_group": "Senior",
+                                           "performances": [{"performance_type": "Solo", "song_title": "Keep Me Title"}]})
+    assert res.status_code == 200
+    entry_id = res.json()["entry_ids"][0]
+    put = client.put(f"/api/signup/performance/{entry_id}", json={"track_status": "Acoustic"})
+    assert put.status_code == 200
+    row = db_service.get_performance(entry_id)
+    assert row["song_title"] == "Keep Me Title"
+    assert row["track_status"] == "Acoustic"
+    assert not row["is_song_name_missing"]
+    # An explicit blank title still counts as missing.
+    client.put(f"/api/signup/performance/{entry_id}", json={"song_title": ""})
+    assert db_service.get_performance(entry_id)["is_song_name_missing"]
+
+
+def test_junior_in_group_error_reopens_the_song_step_with_a_field_error():
+    import pathlib
+    src = (pathlib.Path(__file__).resolve().parent.parent / "app/static/js/signup/submit.js").read_text(encoding="utf-8")
+    assert 'group members who are juniors' in src
+    assert 'goToStep("act")' in src and 'setErr("partner-name", msg)' in src

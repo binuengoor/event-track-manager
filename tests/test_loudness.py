@@ -68,6 +68,22 @@ def test_real_ffmpeg_measures_a_quiet_tone(tmp_path):
     assert gain == 9.0                                              # very quiet: boosted, capped
 
 
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not installed")
+def test_silent_upload_is_rejected_but_audible_one_passes(tmp_path):
+    from app.exceptions import InvalidAudioError
+    from app.services.audio_workflow_service import audio_workflow_service as svc
+    silent = tmp_path / "silent.wav"
+    tone = tmp_path / "tone.wav"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
+                    "-t", "2", str(silent)], check=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+                    str(tone)], check=True)
+    with pytest.raises(InvalidAudioError, match="silent"):
+        svc._verify_audio(str(silent))
+    assert not silent.exists()                      # rejected files are discarded like other invalid uploads
+    assert svc._verify_audio(str(tone)) == "00:02"
+
+
 def test_manifest_publishes_gain_and_schedules_missing(client, admin, monkeypatch):
     entry = _senior(client, "Ravi Kumar")
     with open(os.path.join(settings.storage.tracks_dir, f"{entry}_x.mp3"), "wb") as f:
