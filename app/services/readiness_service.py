@@ -16,6 +16,8 @@ logger = logging.getLogger("readiness")
 
 OK, WARN, ERROR, INFO = "ok", "warn", "error", "info"
 DISK_WARN_GB, DISK_ERROR_GB = 2, 1   # spec 6.8
+_PLACEHOLDER_TITLES = {"tbd", "song to be selected", "song to be announced", "to be announced", "tba"}
+_SONG_N_RE = re.compile(r"^song\s*\d+$", re.I)
 _VERSION_SIZE_RE = re.compile(r"^v(\d+)-\d+$")  # track_version written by event_service.file_version: v<size>-<mtime>
 
 
@@ -23,6 +25,20 @@ def expected_track_size(perf: Dict[str, Any]):
     """Size in bytes recorded when the track was stored, or None when not known."""
     m = _VERSION_SIZE_RE.match(str(perf.get("track_version") or ""))
     return int(m.group(1)) if m else None
+
+
+def placeholder_song(title: Any) -> bool:
+    t = str(title or "").strip().lower()
+    return not t or t in _PLACEHOLDER_TITLES or bool(_SONG_N_RE.match(t)) or "test" in t
+
+
+def is_test_performer(name: Any) -> bool:
+    n = str(name or "").strip().lower()
+    return n.startswith("zztest") or "test" in n
+
+
+def _act_label(p: Dict[str, Any]) -> str:
+    return f"#{p.get('sequence_order') or p.get('entry_id')} {p.get('performer_name') or '(no name)'}"
 
 
 def _check(cid: str, label: str, status: str, detail: str, fix: str = "") -> Dict[str, Any]:
@@ -40,6 +56,10 @@ class ReadinessService:
         checks.append(self._ffprobe())
         checks.append(await self._downloader())
         checks.extend(self._acts())
+        if feature_enabled("stage_performances_enabled"):
+            perfs = db_service.get_all_performances()
+            if perfs:
+                checks.append(self._publish_check(perfs))
         checks.append(self._track_files())
         checks.append(self._backup())
         checks.append(self._incoming())
@@ -169,6 +189,27 @@ class ReadinessService:
                               if needs else f"All {len(perfs)} acts have a track or are live/acoustic.",
                               "Performers upload on the Performer Hub, or drop files named with the entry id (e.g. PK-004_song.mp3) into the incoming/ folder." if needs else ""))
         return out
+
+    @staticmethod
+    def _publish_check(perfs: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Before the line-up goes public: placeholder songs, test names and acts with no backing track."""
+        problems = []
+        for p in sorted(perfs, key=lambda x: (x.get("sequence_order") is None, x.get("sequence_order") or 0, x.get("entry_id") or "")):
+            why = []
+            if placeholder_song(p.get("song_title")):
+                why.append(f"placeholder song \"{(p.get('song_title') or '').strip() or 'empty'}\"")
+            if is_test_performer(p.get("performer_name")):
+                why.append("test performer name")
+            has_track = p.get("track_status") in ("Uploaded", "Acoustic") or p.get("track_version")
+            if not has_track:
+                why.append("no backing track")
+            if why:
+                problems.append(f"{_act_label(p)}: " + ", ".join(why))
+        if not problems:
+            return _check("publish", "Publish check", OK, "No placeholder songs, test names or missing tracks in the line-up.")
+        return _check("publish", "Publish check", WARN,
+                      f"{len(problems)} act(s) need attention before the line-up goes public: " + "; ".join(problems[:8]) + ("..." if len(problems) > 8 else ""),
+                      "Open Lineup and fix or delete these acts.")
 
     def _backup(self):
         if not bool(get_setting("backup_enabled", settings.backup.enabled)):

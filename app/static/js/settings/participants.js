@@ -295,6 +295,10 @@ function renderParticipantsTable() {
             ${perf.display_partner ? `<small>w/ ${escapeHtml(perf.display_partner)}${perf.partner_phone && perf.display_partner === perf.partner_name ? ` <span class="ap-mono">(${escapeHtml(perf.partner_phone)})</span>` : (perf.contact_info && perf.display_partner === perf.performer_name ? ` <span class="ap-mono">(${escapeHtml(perf.contact_info)})</span>` : '')}</small>` : ''}
           </div>
           <div class="ap-act-btns">
+            ${perf.performance_status === 'Performed' ? '<span class="ap-chip ap-chip-ok"><i data-lucide="check-circle"></i><span>Performed</span></span>' : ''}
+            <button type="button" data-action="toggle-performed" data-entry-id="${escapeHtml(perf.entry_id)}" data-performed="${perf.performance_status === 'Performed' ? '1' : '0'}" class="ap-btn ap-btn-sm" title="${perf.performance_status === 'Performed' ? 'Undo: back to Upcoming' : 'Mark as performed'}">
+              ${perf.performance_status === 'Performed' ? 'Undo performed' : 'Mark performed'}
+            </button>
             <button type="button" data-action="edit-participant" data-entry-id="${escapeHtml(perf.entry_id)}" class="ap-iconbtn" title="Edit ${escapeHtml(perf.entry_id)}" aria-label="Edit entry ${escapeHtml(perf.entry_id)}">
               <i data-lucide="edit-3"></i>
             </button>

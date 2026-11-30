@@ -368,6 +368,23 @@ function setupActionHandlers() {
 
     if (action === "edit-participant") {
       openEditParticipantModal(entryId);
+    } else if (action === "toggle-performed") {
+      const status = btn.dataset.performed === "1" ? "Upcoming" : "Performed";
+      btn.disabled = true;
+      fetch(`/api/status/${encodeURIComponent(entryId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status })
+      }).then(async (res) => {
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          showToast(`Could not update: ${err.detail || "Error"}`, true);
+          btn.disabled = false;
+          return;
+        }
+        showToast(status === "Performed" ? `${entryId} marked performed` : `${entryId} set back to Upcoming`);
+        await loadParticipants();
+      }).catch(() => { showToast("Network error updating status", true); btn.disabled = false; });
     } else if (action === "delete-participant") {
       const name = btn.dataset.name || entryId;
       deleteParticipant(entryId, name);

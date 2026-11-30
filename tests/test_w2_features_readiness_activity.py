@@ -140,3 +140,52 @@ def test_admin_actions_no_longer_hardcode_admin_as_performer():
     assert res.status_code == 200
     logs = c.get("/api/admin/activity-logs?days=1&search=payment").json()
     assert logs and logs[0]["performer_name"] != "Admin" and logs[0]["role"] == "admin"
+
+
+def test_publish_check_flags_placeholders_test_names_and_missing_tracks(monkeypatch):
+    from app.services.readiness_service import readiness_service
+    db_service.create_performance(performer_name="ZZTEST Claude", song_title="Song 1", performance_type="Solo",
+                                  contact_info="6105550123", age_group="Senior")
+    db_service.create_performance(performer_name="Oru Pushpam-test", song_title="TBD", performance_type="Solo",
+                                  contact_info="6105550124", age_group="Senior")
+    good = db_service.create_performance(performer_name="Maya Nair", song_title="Kannalane", performance_type="Solo",
+                                         contact_info="6105550125", age_group="Senior")
+    db_service.update_performance_field(good, "track_status", "Uploaded")
+    check = readiness_service._publish_check(db_service.get_all_performances())
+    assert check["id"] == "publish" and check["status"] == "warn"
+    assert "ZZTEST Claude" in check["detail"] and "Oru Pushpam-test" in check["detail"]
+    assert "placeholder song" in check["detail"] and "test performer name" in check["detail"] and "no backing track" in check["detail"]
+    assert "Maya Nair" not in check["detail"]
+    assert readiness_service._publish_check([db_service.get_performance(good)])["status"] == "ok"
+    import asyncio
+    from app.services import readiness_service as rs
+
+    async def healthy():
+        return {"status": "healthy"}
+    monkeypatch.setattr(rs.downloader_client, "check_health", healthy)
+    assert "publish" in [c["id"] for c in asyncio.run(readiness_service.run())["checks"]]
+
+
+def test_placeholder_song_rules():
+    from app.services.readiness_service import placeholder_song
+    for t in ("Song 1", "song 2", "TBD", "Tbd", "Song to be selected", "", None, "  ", "My test song"):
+        assert placeholder_song(t), t
+    assert not placeholder_song("Kannalane")
+
+
+def test_mark_performed_and_undo_use_status_api_and_show_on_schedule():
+    from app.config import settings
+    from app.main import app
+    client = TestClient(app)
+    client.headers.update({"X-Admin-PIN": settings.admin_pin})
+    eid = db_service.create_performance(performer_name="Done Dan", song_title="Finale", performance_type="Solo",
+                                        contact_info="6105550126", age_group="Senior")
+
+    def public_status_of():
+        return next(r["status"] for r in client.get("/api/dashboard/performances").json() if r["entry_id"] == eid)
+    assert client.patch(f"/api/status/{eid}", json={"status": "Performed"}).status_code == 200
+    assert public_status_of() == "done"
+    admin_rows = [p for r in client.get("/api/admin/participants").json() for p in ([r] if "entry_id" in r else r.get("performances", []))]
+    assert next(p for p in admin_rows if p["entry_id"] == eid)["performance_status"] == "Performed"
+    assert client.patch(f"/api/status/{eid}", json={"status": "Upcoming"}).status_code == 200
+    assert public_status_of() == "upcoming"
