@@ -7,6 +7,7 @@ from app.services.admin_service import admin_service
 from app.services.backup_service import backup_service
 from app.services.readiness_service import readiness_service
 from app.services.db_service import db_service
+from app.services import activity_log
 from app.services.export_service import export_service, SnapshotError
 from app.services import lineup_service
 from app.services.lyrics_service import lyrics_service
@@ -145,7 +146,9 @@ def get_backup_status_endpoint(_authorized: bool = Depends(verify_admin_pin)):
 
 @router.post("/api/admin/backup-now")
 async def trigger_immediate_backup(_authorized: bool = Depends(verify_admin_pin)):
-    return await backup_service.backup_now(force=True)
+    result = await backup_service.backup_now(force=True)
+    activity_log.log_change("backup_run", "Manual backup")
+    return result
 
 
 @router.get("/api/admin/roster")
@@ -192,12 +195,15 @@ def get_admin_activity_logs(
     _authorized: bool = Depends(verify_admin_pin)
 ):
     """Returns activity audit log entries with optional days, search, and action filters."""
-    return db_service.get_activity_logs(
+    rows = db_service.get_activity_logs(
         days=days,
         limit=limit,
         search=search,
         action_type=action_type
     )
+    for row in rows:
+        row["time_local"] = activity_log.format_local(row.get("timestamp"))
+    return rows
 
 
 # --------------------------------------------------------------------------- database snapshots
@@ -214,6 +220,7 @@ def download_snapshot(name: str, _authorized: bool = Depends(verify_admin_pin)):
         raise HTTPException(status_code=400, detail=str(ex))
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Snapshot not found.")
+    activity_log.log_change("snapshot_download", name)
     return FileResponse(path, media_type="application/octet-stream", filename=name,
                         headers={"Cache-Control": "no-store"})
 

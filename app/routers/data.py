@@ -10,6 +10,7 @@ from app.routers.auth import verify_admin_pin
 from app.services.backup_service import backup_service
 from app.services.datasets import build_datasets, event_kind
 from app.services.db_service import db_service
+from app.services import activity_log
 from app.services.export_service import export_service, DOWNLOAD_FORMATS
 
 logger = logging.getLogger("data-router")
@@ -52,6 +53,7 @@ async def download_event_data(format: str = "xlsx", sheet: str = "", _authorized
         content, media_type, filename = await asyncio.to_thread(export_service.render_download, format, sheet)
     except ValueError as ex:
         raise HTTPException(status_code=400, detail=str(ex))
+    activity_log.log_change("export_download", f"{filename} ({format})")
     return Response(content=content, media_type=media_type,
                     headers={"Content-Disposition": f'attachment; filename="{filename}"', "Cache-Control": "no-store"})
 

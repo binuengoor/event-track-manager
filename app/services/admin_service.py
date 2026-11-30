@@ -8,6 +8,7 @@ from typing import Dict, Any, List, Optional
 from app.config import settings
 from app.exceptions import PerformanceNotFoundError
 from app.services.db_service import db_service
+from app.services import activity_log
 from app.services.backup_service import backup_service
 from app.services import presets as preset_lib
 from app.utils.age_groups import normalize_age_groups
@@ -148,6 +149,7 @@ class AdminService:
             cleaned["wizard_step"] = 1
             cleaned["wizard_draft"] = {"preset": "musical_night", "basics": {}, "food": "", "rules": {}}
 
+        before = activity_log.current_settings(cleaned)
         from app.services.event_service import event_service
         if has_wizard_progress or expected_event_id is not None or cleaned.get("setup_completed") is True:
             with event_service._lock:
@@ -156,6 +158,7 @@ class AdminService:
         else:
             for key, value in cleaned.items():
                 db_service.set_app_setting(key, value)
+        activity_log.log_settings_changes(before, cleaned)
         backup_service.trigger_backup()
         return len(cleaned)
 

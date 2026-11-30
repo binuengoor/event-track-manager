@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.routers.auth import verify_admin_pin
+from app.services import activity_log
 from app.services.event_manager import event_manager, EventManagerError
 
 logger = logging.getLogger("events-router")
@@ -44,6 +45,7 @@ async def create_event(payload: CreateEventRequest, _authorized: bool = Depends(
             payload.subtitle or "", payload.copy_from or "current", payload.activate)
     except EventManagerError as ex:
         raise _bad_request(ex)
+    activity_log.log_change("event_create", f"{payload.name}" + (" (now active)" if payload.activate else ""))
     return {"status": "success", "event": event, "active": event_manager.active_id()}
 
 

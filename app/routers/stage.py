@@ -11,6 +11,7 @@ from app.config import settings, get_setting
 from app.services.stage_service import stage_service
 from app.services.audio_service import audio_service
 from app.services.db_service import db_service
+from app.services import activity_log
 from app.services.backup_service import backup_service
 from app.routers.auth import verify_admin_pin, verify_operator_pin, is_admin
 from app.privacy import strip_private, NamePrivacy, public_status
@@ -152,12 +153,15 @@ async def live_stream(request: Request):
 @router.post("/api/set-active/{entry_id}")
 def set_active_performance(entry_id: str, _authorized: bool = Depends(require_console_enabled)):
     _run_or_404(event_service.set_active_performance, entry_id)
+    activity_log.log_console("console_cue", activity_log.act_label(entry_id), entry_id=entry_id)
     return {"status": "success", "active_entry_id": entry_id}
 
 
 @router.post("/api/clear-active")
 def clear_active_performance(_authorized: bool = Depends(require_console_enabled)):
+    prev = event_service.active_entry_id or ""
     event_service.clear_active_performance()
+    activity_log.log_console("console_uncue", activity_log.act_label(prev) if prev else "Active act", entry_id=prev)
     return {"status": "success", "message": "Performance uncued and returned to queue"}
 
 
@@ -217,6 +221,7 @@ def sync_data(_authorized: bool = Depends(verify_operator_pin)):
         event_service.reconcile_tracks(force=True)
         res = export_service.export_now(snapshot=True, force_snapshot=True)
         db_service.set_last_sync_time()
+        activity_log.log_console("export_run", "signups sheet and snapshot")
         return {
             "status": "success",
             "count": res["performances"],
@@ -246,6 +251,7 @@ VALID_STATUSES = ("Uploaded", "Upcoming", "Reset", "Performed", "Done", "Skipped
 def update_status(entry_id: str, payload: StatusUpdateRequest, _authorized: bool = Depends(require_console_enabled)):
     if payload.status not in VALID_STATUSES:
         raise HTTPException(status_code=400, detail=f"Status must be one of: {', '.join(VALID_STATUSES)}.")
+    old_status = activity_log.act_status(entry_id)
     try:
         if event_service.normalize_status(payload.status) == "On Stage":
             # Same rule as cueing: only one act can be on stage.
@@ -253,6 +259,7 @@ def update_status(entry_id: str, payload: StatusUpdateRequest, _authorized: bool
         else:
             event_service.update_status(entry_id, payload.status)
         backup_service.trigger_backup()
+        activity_log.log_console("console_status", activity_log.act_label(entry_id), old_status, payload.status, entry_id)
         return {"status": "success", "entry_id": entry_id, "new_status": payload.status}
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -264,7 +271,9 @@ def update_status(entry_id: str, payload: StatusUpdateRequest, _authorized: bool
 @router.patch("/api/performance-notes/{entry_id}")
 def update_performance_notes(entry_id: str, payload: PerformanceNotesRequest, _authorized: bool = Depends(require_console_enabled)):
     try:
+        old_notes = (db_service.get_performance(entry_id) or {}).get("stage_notes", "")
         db_service.update_performance_field(entry_id, "stage_notes", payload.notes.strip())
+        activity_log.log_console("console_notes", activity_log.act_label(entry_id), old_notes, payload.notes.strip(), entry_id)
         backup_service.trigger_backup()
         return {"status": "success", "entry_id": entry_id, "stage_notes": payload.notes.strip()}
     except Exception as e:
@@ -279,6 +288,7 @@ def reorder_queue(payload: ReorderRequest, _authorized: bool = Depends(require_c
             [i.model_dump() for i in payload.items],
             push=payload.should_save_files
         )
+        activity_log.log_console("console_reorder", f"{updated} act(s) moved" + (", files saved" if payload.should_save_files else ""))
         backup_service.trigger_backup()
         return {
             "status": "success",
@@ -296,6 +306,7 @@ def reorder_queue(payload: ReorderRequest, _authorized: bool = Depends(require_c
 def push_sequence(_authorized: bool = Depends(require_console_enabled)):
     try:
         updated = event_service.sync_sequence()
+        activity_log.log_console("console_save_order", f"{updated} act(s)")
         backup_service.trigger_backup()
         return {
             "status": "success",

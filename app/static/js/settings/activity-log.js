@@ -3,7 +3,27 @@ let allActivityLogs = [];
 let currentActivityFilter = "all";
 let currentActivitySearch = "";
 
-function formatLogTimestamp(isoStr) {
+// Friendly names for action codes (raw code stays in the tooltip)
+const ACTIVITY_ACTION_NAMES = {
+  setting_change: "Changed setting", feature_toggle: "Switched feature",
+  console_cue: "Cued act", console_uncue: "Uncued act", console_status: "Changed act status",
+  console_reorder: "Reordered running order", console_save_order: "Saved running order", console_notes: "Edited stage notes",
+  export_run: "Exported data", export_download: "Downloaded export", snapshot_download: "Downloaded snapshot",
+  snapshot_restore: "Restored snapshot", backup_run: "Ran backup", event_create: "Created event",
+  admin_edit: "Admin edit", admin_act_add: "Added act", preset_applied: "Applied preset", track_upload: "Track uploaded",
+  signup: "New sign-up", rename: "Name changed", name_change: "Name changed", delete: "Deleted entry",
+  food_release: "Food slot released", food_update: "Food slot updated"
+};
+
+function activityActionName(act) {
+  if (ACTIVITY_ACTION_NAMES[act]) return ACTIVITY_ACTION_NAMES[act];
+  const t = String(act || "activity").replace(/_/g, " ");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+function formatLogTimestamp(isoStr, localStr) {
+  // The server sends time_local in the event's time zone; everything in the admin uses that one format.
+  if (localStr) return { relative: localStr, full: localStr };
   if (!isoStr) return { relative: "Unknown time", full: "" };
   const d = new Date(/(Z|[+-]\d{2}:?\d{2})$/.test(isoStr) ? isoStr : isoStr + "Z");
   if (isNaN(d.getTime())) return { relative: isoStr, full: isoStr };
@@ -78,7 +98,7 @@ function filterAndRenderActivityLogs() {
       if (currentActivityFilter === "track") return act === "track_upload";
       if (currentActivityFilter === "song") return act.startsWith("song_") || act.startsWith("performance_");
       if (currentActivityFilter === "signup") return act === "signup";
-      if (currentActivityFilter === "admin") return act.startsWith("admin_");
+      if (currentActivityFilter === "admin") return act.startsWith("admin_") || act.startsWith("console_") || act.startsWith("setting_") || act.startsWith("feature_") || act.startsWith("export_") || act.startsWith("snapshot_") || act === "event_create" || act === "backup_run" || act === "preset_applied";
       return true;
     });
   }
@@ -110,16 +130,17 @@ function filterAndRenderActivityLogs() {
   // Short action labels (the machine name stays visible, as in the design board)
   const WHO = {
     admin: { cls: "accent", label: "Admin" },
+    console: { cls: "accent", label: "Console" },
     signup: { cls: "", label: "Sign-up form" },
     guest: { cls: "", label: "Guest" }
   };
 
   container.innerHTML = `<div class="ad-log-h" aria-hidden="true"><span>TIME</span><span>WHO</span><span>ACTION</span><span>SUMMARY</span></div>` + filtered.map(item => {
     const act = item.action_type || item.action || "activity";
-    const time = formatLogTimestamp(item.timestamp || item.created_at);
+    const time = formatLogTimestamp(item.timestamp || item.created_at, item.time_local);
 
     const src = (item.source || item.actor || "").toLowerCase();
-    const who = src.includes("admin") ? WHO.admin : src.includes("signup") ? WHO.signup : WHO.guest;
+    const who = src.endsWith(":console") ? WHO.console : src.includes("admin") ? WHO.admin : src.includes("signup") ? WHO.signup : WHO.guest;
     let whoHtml = `<span class="ad-pill ${who.cls}">${who.label}</span>`;
     if (item.role) {
       whoHtml += `<span class="act-role" title="Who did it">Role: ${escapeHtml(String(item.role))}</span>`;
@@ -145,7 +166,7 @@ function filterAndRenderActivityLogs() {
     return `<div class="ad-log-row">
       <span class="ad-log-time" title="${escapeHtml(time.full)}">${escapeHtml(time.full || time.relative)}</span>
       <span class="ad-log-who">${whoHtml}</span>
-      <span class="ad-log-act">${escapeHtml(String(act))}</span>
+      <span class="ad-log-act" title="${escapeHtml(String(act))}">${escapeHtml(activityActionName(act))}</span>
       <span class="ad-log-sum">${item.performer_name ? `<small>${escapeHtml(item.performer_name)}</small>` : ""}${escapeHtml(item.summary || "")}${diffHtml}</span>
     </div>`;
   }).join("");

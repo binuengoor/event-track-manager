@@ -10,7 +10,7 @@ import json
 import shutil
 import sqlite3
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from app.features import feature_defaults
@@ -118,9 +118,10 @@ class EventManager:
         incoming = os.path.join(folder, "incoming")
         info["media_bytes"] = self._dir_size(tracks) + self._dir_size(incoming)
         info["media_files"] = sum(1 for d in (tracks, incoming) for _r, _s, fs in os.walk(d) for f in fs if os.path.splitext(f)[1].lower() in MEDIA_EXTS)
-        info["last_activity"] = datetime.fromtimestamp(max(
+        from app.services.activity_log import format_local  # same local-time format as the activity log
+        info["last_activity"] = format_local(datetime.fromtimestamp(max(
             [os.path.getmtime(db_path)] + [os.path.getmtime(p) for p in (db_path + "-wal",) if os.path.exists(p)]
-        )).strftime("%Y-%m-%d %H:%M")
+        ), timezone.utc))
         info["active"] = event_id == self.active_id()
         return info
 
