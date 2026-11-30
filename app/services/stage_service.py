@@ -51,6 +51,7 @@ class StageService:
 
         now_id = now_performing.entry_id if now_performing else None
 
+        pending = []
         for p in queue:
             if p.entry_id == now_id:
                 continue
@@ -59,11 +60,15 @@ class StageService:
             elif p.performance_status in ("On Hold", "Skipped"):
                 on_hold.append(p)
             else:
-                # The audience sees the running order: backing-track readiness is an operator concern.
-                if len(up_next) < 2:
-                    up_next.append(p)
-                else:
-                    upcoming.append(p)
+                pending.append(p)
+
+        # The audience sees the running order: backing-track readiness is an operator concern.
+        # With an act on stage, the acts after it come next, then any earlier acts not yet performed (same as /schedule).
+        if now_performing is not None:
+            now_pos = queue.index(now_performing)
+            pending = [p for p in pending if queue.index(p) > now_pos] + [p for p in pending if queue.index(p) < now_pos]
+        up_next = pending[:2]
+        upcoming = pending[2:]
 
         # `queue` is already in running order (sequence_order), so up_next and upcoming follow it as is.
 

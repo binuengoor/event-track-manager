@@ -37,6 +37,8 @@ Answer key: **Do** = build as written · **Change** = build with Binu's changes 
 - **Skipped by Binu:** 3 edit proof, 4 withdraw, 5 rate limit/dish-check, 10 multi-device sync, 21 real-device pass. PIN stays `2026`.
 
 ## Already done (2026-11-29)
+- Built and merged on main (not deployed): 1 `TRUST_CLOUDFLARE=true` in docker-compose.yml · 6 `/docs` off unless `ENABLE_API_DOCS=true` · 11 one act On Stage (cue and status route), Up next = acts after the one on stage, then earlier unperformed (matches /schedule) · 17 U-01 title kept, U-03 error on act step, U-05 silent uploads rejected (< -60 dB) · 20 long titles wrap, sign-up QR removed from /live (phone and TV; post-event QR kept).
+- Item 2 on live: sign-ups, performer edits, track uploads and potluck switched off. 13 of 14 real acts still have placeholder/empty titles (left for Binu).
 - Real event `paattukoottam-2026` re-activated on live; test event inactive.
 - 8 ZZTEST acts (PK-015 … PK-022) deleted from the real event; snapshot `event_20261129-042816.db` kept as fallback.
 - Review commits pushed to origin.

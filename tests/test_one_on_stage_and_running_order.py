@@ -79,3 +79,12 @@ def test_marking_on_stage_by_status_also_clears_the_previous_act():
         states = _status(client, ids)
         assert [e for e, s in states.items() if s == "On Stage"] == [ids[1]]
         assert states[ids[0]] == "Upcoming"
+
+
+def test_up_next_starts_after_the_act_on_stage_then_earlier_unperformed_acts():
+    ids = _acts(5)
+    with TestClient(app) as client:
+        assert client.post(f"/api/set-active/{ids[2]}", headers=ADMIN).status_code == 200
+        live = client.get("/api/live-status").json()
+        assert [p["entry_id"] for p in live["up_next"]] == [ids[3], ids[4]]
+        assert [p["entry_id"] for p in live["upcoming"] if p["entry_id"] in ids] == [ids[0], ids[1]]
