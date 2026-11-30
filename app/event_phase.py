@@ -31,7 +31,7 @@ def event_start_text() -> Optional[str]:
 
 
 def event_time_range_text() -> Optional[str]:
-    return get_setting("time_range") or get_setting("event_time_range") or settings.event.time_range
+    return get_setting("event_time_range") or get_setting("time_range") or settings.event.time_range
 
 
 def _tz():
