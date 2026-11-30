@@ -60,11 +60,15 @@ async def lifespan(app: FastAPI):
         await backup_service.stop()
 
 
+_api_docs = settings.enable_api_docs
 app = FastAPI(
     title="Event Track Manager",
     description="Track manager, self-service registration, potluck food sign-up, and stage console",
     version="2.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    docs_url="/docs" if _api_docs else None,
+    redoc_url="/redoc" if _api_docs else None,
+    openapi_url="/openapi.json" if _api_docs else None,
 )
 
 # Static and Data Directories
