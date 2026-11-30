@@ -426,7 +426,7 @@
   const FIX_TARGET = {
     storage: ['system', 'Open System'], disk: ['system', 'Open System'], db_integrity: ['system', 'Open System'],
     ffmpeg: ['system', 'Open System'], ffprobe: ['system', 'Open System'], downloader: ['system', 'Open System'],
-    acts: ['lineup', 'Open Lineup'], songs: ['lineup', 'Open Lineup'], tracks: ['lineup', 'Open Lineup'],
+    acts: ['lineup', 'Open Lineup'], songs: ['lineup', 'Open Lineup'], tracks: ['lineup', 'Open Lineup'], publish: ['lineup', 'Open Lineup'],
     track_files: ['lineup', 'Open Lineup'], incoming: ['lineup', 'Match files in Lineup'],
     backup: ['backup', 'Open Backups'], wizard: ['wizard', 'Resume setup'],
   };
