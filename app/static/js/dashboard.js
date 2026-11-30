@@ -81,6 +81,12 @@ async function loadEventInfo() {
     } else if (stage && food && eventInfo.dashboard_enabled === false) {
       selectTab("food");
     }
+    // Dish sign-up closes when the show starts; the board itself stays.
+    if (eventInfo.food_signup_open === false) {
+      const note = $("bring-dish-note"), row = $("bring-dish-row");
+      if (note) note.hidden = true;
+      if (row) row.hidden = true;
+    }
     window.adaptNavigationForEventConfig?.(eventInfo);
   } catch (e) {
     console.warn("Could not load event info:", e);

@@ -53,6 +53,15 @@ def potluck_dish_not_required_by_default(request, monkeypatch):
     if request.node.get_closest_marker("potluck"):
         return
     import app.services.registration_service as registration
-    real = registration.feature_enabled
-    monkeypatch.setattr(registration, "feature_enabled",
+    real = registration.guest_enabled
+    monkeypatch.setattr(registration, "guest_enabled",
                         lambda name, *a, **kw: False if name == "food_signup_enabled" else real(name, *a, **kw))
+
+
+@pytest.fixture(autouse=True)
+def event_is_upcoming_by_default(monkeypatch):
+    """The default event date is in the past, which would make every test run in the Finished phase.
+
+    Tests start with the event ahead (everything open); phase tests set their own times."""
+    from app.config import settings
+    monkeypatch.setattr(settings.event, "start_time", "01-01-2099 05:00PM")

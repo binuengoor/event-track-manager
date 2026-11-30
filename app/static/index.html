@@ -74,6 +74,15 @@
       </div>
     </div>
 
+    <!-- Shown whenever performer edits are off, by the admin switch or because the event has finished -->
+    <div id="edits-closed-notice" class="hidden me-notice" role="status">
+      <i data-lucide="lock" class="w-5 h-5"></i>
+      <div>
+        <h3 class="me-notice-title">Edits are closed</h3>
+        <p id="edits-closed-text">Entries can no longer be changed. Please ask an organizer if something must change.</p>
+      </div>
+    </div>
+
     <!-- 1. Performer lookup by name -->
     <section class="me-card me-lookup" aria-labelledby="performer-select-heading">
       <div class="me-row">
@@ -165,8 +174,8 @@
       <div id="acoustic-event-notice-card" class="hidden me-notice">
         <i data-lucide="guitar" class="w-5 h-5"></i>
         <div>
-          <h3 class="me-notice-title">Live / Acoustic Performance Event</h3>
-          <p>Backing track audio uploads are disabled for this event. Your song is marked for live on-stage performance.</p>
+          <h3 class="me-notice-title" id="acoustic-notice-title">Live / Acoustic Performance Event</h3>
+          <p id="acoustic-notice-text">Backing track audio uploads are disabled for this event. Your song is marked for live on-stage performance.</p>
         </div>
       </div>
 

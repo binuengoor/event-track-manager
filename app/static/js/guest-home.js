@@ -12,6 +12,8 @@
   var flags = {};
   var heroStatus = '';
   var state = '';          // upcoming | live | ended
+  var feedbackUrl = '';    // post-event photo/feedback link from the organizer, if any
+  var notesHtml = '';
 
   function setText(id, text) { var n = $(id); if (n) n.textContent = text; }
   function show(id, on) { var n = $(id); if (n) n.hidden = !on; }
@@ -100,7 +102,13 @@
       show('card-signup', false); show('card-dish', false);
       closed = true;
     }
+    setText('signup-closed-note', closed && live
+      ? 'Sign-ups closed when the show started. For a late sign-up, please ask a coordinator at the venue.'
+      : 'Sign-ups for this event are currently closed.');
     show('signup-closed-note', closed && !ended);
+    show('card-feedback', ended && Boolean(feedbackUrl));
+    // After the show the organizer's pre-event notes (fee, arrival time, sign-up advice) no longer apply.
+    show('general-notes-card', !ended && Boolean(notesHtml));
     var payBtn = $('card-payment');
     if (payBtn) {
       if (flags.paymentUrl && flags.paymentOn && !ended) {
@@ -116,7 +124,9 @@
 
   function setState(next) {
     if (next === state) return;
+    var previous = state;
     state = next;
+    if (previous) refreshFlags();
     var card = $('countdown-card');
     if (card) card.setAttribute('data-state', state);
     document.documentElement.setAttribute('data-event-state', state);
@@ -125,8 +135,8 @@
       setText('countdown-heading-badge', 'Event ended');
       setText('countdown-status-title', 'Thanks for coming');
       setText('countdown-status-sub', potluck
-        ? 'The event has wrapped up. See you at the next one.'
-        : 'The program has wrapped up. Browse the final running order on the Schedule, and see you at the next one.');
+        ? 'Thank you for coming and for sharing food together. See you at the next one.'
+        : 'Thank you to everyone who sang, played, cooked and cheered. See you at the next one.');
     } else if (state === 'live') {
       setText('countdown-heading-badge', 'Live now');
       setText('countdown-status-title', potluck ? 'The event is on' : 'The program is live');
@@ -197,17 +207,35 @@
     }
   }
 
+  // A phase change while the page is open (the show starts or ends): re-read what guests may still do.
+  async function refreshFlags() {
+    try {
+      var res = await fetch('/api/event-info');
+      if (!res.ok) return;
+      var info = await res.json();
+      flags = {
+        stage: info.stage_performances_enabled, signup: info.signup_enabled, food: info.food_signup_open !== false && info.food_signup_enabled, foodBoard: info.food_signup_enabled,
+        dashboard: info.dashboard_enabled, live: info.live_display_enabled,
+        paymentUrl: info.payment_url, paymentOn: info.payment_enabled !== false,
+      };
+      renderCtas();
+    } catch (e) { /* the next page load picks it up */ }
+  }
+
   // ---------------------------------------------------------------- event details
   function applyInfo(info) {
     flags = {
       stage: info.stage_performances_enabled,
       signup: info.signup_enabled,
-      food: info.food_signup_enabled,
+      food: info.food_signup_open !== false && info.food_signup_enabled,
+      foodBoard: info.food_signup_enabled,
       dashboard: info.dashboard_enabled,
       live: info.live_display_enabled,
       paymentUrl: info.payment_url,
       paymentOn: info.payment_enabled !== false,
     };
+    feedbackUrl = /^https?:\/\//i.test(info.external_link_url || '') ? info.external_link_url : '';
+    if (feedbackUrl) $('card-feedback').setAttribute('href', feedbackUrl);
     document.body.setAttribute('data-mode', flags.stage === false ? 'potluck' : 'stage');
 
     if (info.poster_url) {
@@ -225,6 +253,11 @@
     if (info.time_range) {
       setText('event-time-range-text', info.time_range);
       eventDurationMs = parseRangeDurationMs(info.time_range) || eventDurationMs;
+    }
+    // The server decides when the event ends; use its end time so the page and the closed sign-up always agree.
+    if (info.event_end_time_iso && targetEventDate) {
+      var endDate = new Date(info.event_end_time_iso);
+      if (!isNaN(endDate.getTime()) && endDate > targetEventDate) eventDurationMs = endDate - targetEventDate;
     }
 
     if (info.header_brand_title) {
@@ -263,12 +296,13 @@
         .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n\n/g, '<br><br>').replace(/\n/g, '<br>');
     }
     $('general-notes-content').innerHTML = html;
-    show('general-notes-card', true);
+    notesHtml = html;
+    show('general-notes-card', state !== 'ended');
   }
 
   // ---------------------------------------------------------------- potluck food preview
   async function loadFoodPreview() {
-    if (flags.stage !== false || flags.food === false) return;
+    if (flags.stage !== false || flags.foodBoard === false) return;
     try {
       var res = await fetch('/api/dashboard/food');
       if (!res.ok) return;

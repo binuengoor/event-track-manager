@@ -16,6 +16,7 @@ from typing import Callable, Dict, Optional, Tuple
 from fastapi import HTTPException
 
 from app.config import get_setting, settings
+from app.event_phase import phase_allows
 
 
 @dataclass(frozen=True)
@@ -78,8 +79,17 @@ def feature_enabled(name: str) -> bool:
     return all(feature_enabled(dep) for dep in feature.requires)
 
 
+def guest_enabled(name: str) -> bool:
+    """What a guest may do right now: the admin switch (with dependencies) AND the event phase.
+
+    Use this on guest-facing write routes and pages; admin and console code keeps using ``feature_enabled``."""
+    return feature_enabled(name) and phase_allows(name)
+
+
 def public_flags() -> Dict[str, bool]:
-    """Flags safe to publish to guests, resolved with dependencies applied."""
+    """Flags safe to publish to guests, resolved with dependencies applied (the admin switches; not the phase).
+
+    Pages use these to decide what to show. What guests may still *do* is ``guest_enabled`` (switch AND phase)."""
     return {name: feature_enabled(name) for name, f in FEATURES.items() if f.public}
 
 
@@ -89,7 +99,7 @@ def feature_required(name: str, detail: Optional[str] = None, status_code: int =
     message = detail or f"{FEATURES[name].label} is currently disabled."
 
     def _dependency() -> bool:
-        if not feature_enabled(name):
+        if not guest_enabled(name):
             raise HTTPException(status_code=status_code, detail=message)
         return True
 

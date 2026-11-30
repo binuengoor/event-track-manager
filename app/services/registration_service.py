@@ -3,7 +3,8 @@ import logging
 import re
 from typing import Dict, Any, List, Optional
 
-from app.features import feature_enabled
+from app.features import guest_enabled
+from app.event_phase import current_phase
 from app.config import settings, get_setting
 from app.exceptions import AlreadyRegisteredError, RegistrationError, PerformerLimitReachedError, FoodItemUnavailableError
 from app.services.db_service import db_service
@@ -67,13 +68,14 @@ class RegistrationService:
             "event_name": get_setting("event_name", settings.event.name),
             "event_subtitle": get_setting("event_subtitle", settings.event.subtitle),
             "poster_url": get_setting("event_poster_url", settings.event.poster_url),
-            "payment_url": get_setting("payment_url", settings.event.payment_url) if feature_enabled("payment_enabled") else "",
-            "signup_enabled": feature_enabled("signup_enabled"),
-            "food_signup_enabled": feature_enabled("food_signup_enabled"),
-            "track_upload_enabled": feature_enabled("track_upload_enabled"),
-            "allow_duets": feature_enabled("allow_duets"),
-            "performer_edits_enabled": feature_enabled("performer_edits_enabled"),
-            "payment_enabled": feature_enabled("payment_enabled"),
+            "payment_url": get_setting("payment_url", settings.event.payment_url) if guest_enabled("payment_enabled") else "",
+            "event_phase": current_phase(),
+            "signup_enabled": guest_enabled("signup_enabled"),
+            "food_signup_enabled": guest_enabled("food_signup_enabled"),
+            "track_upload_enabled": guest_enabled("track_upload_enabled"),
+            "allow_duets": guest_enabled("allow_duets"),
+            "performer_edits_enabled": guest_enabled("performer_edits_enabled"),
+            "payment_enabled": guest_enabled("payment_enabled"),
             "food_serving_note": get_setting("food_serving_note", settings.signup.food_serving_note),
             "max_performances_per_participant": int(get_setting("max_performances_per_participant", settings.signup.max_performances_per_participant)),
             "max_solo_per_participant": int(get_setting("max_solo_per_participant", settings.signup.max_solo_per_participant)),
@@ -113,7 +115,7 @@ class RegistrationService:
 
     def check_family_dish(self, payload: FamilyDishCheckRequest) -> Dict[str, Any]:
         """Checks whether a guardian name or phone already has a claimed potluck dish."""
-        if not feature_enabled("food_signup_enabled"):
+        if not guest_enabled("food_signup_enabled"):
             return {"matched_dish": None}
         all_items = db_service.get_all_food_items_with_signups()
         match = self._find_family_food_item(
@@ -136,8 +138,8 @@ class RegistrationService:
 
     def register_participant(self, payload: SignupRequest) -> Dict[str, Any]:
         """Executes full participant registration with validation and quota enforcement."""
-        perf_signup_enabled = feature_enabled("signup_enabled")
-        food_signup_enabled = feature_enabled("food_signup_enabled")
+        perf_signup_enabled = guest_enabled("signup_enabled")
+        food_signup_enabled = guest_enabled("food_signup_enabled")
 
         if not perf_signup_enabled and not food_signup_enabled:
             raise RegistrationError(
@@ -246,7 +248,7 @@ class RegistrationService:
         if known_ages and (len(known_ages) > 1 or (payload.age_group or "").strip().casefold() not in known_ages):
             raise RegistrationError("The selected age group does not match the existing registration. Please contact an organizer.")
 
-        allow_duets = feature_enabled("allow_duets")
+        allow_duets = guest_enabled("allow_duets")
         if not allow_duets:
             for p in payload.performances:
                 ptype = (p.performance_type or "").strip().lower()

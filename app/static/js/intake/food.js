@@ -106,6 +106,13 @@ async function checkPerformerFoodStatus(name) {
       }
 
       performerFoodSignup = data.food_signup;
+      const foodOpen = data.food_open !== false;
+      // Dish changes close when the show starts: keep showing their dish, but only as a read-only card.
+      if (!foodOpen && !(performerFoodSignup && performerFoodSignup.item_id)) {
+        ctaSection.classList.add('hidden');
+        document.getElementById('food-selector-card')?.classList.add('hidden');
+        return true;
+      }
       // Dish-only people can still sign up to perform; their name and phone carry over on the sign-up page.
       const sing = (data.stage_performances_enabled !== false && !(data.performances || []).length)
         ? `<a href="/signup" class="me-cta"><span class="me-cta-text"><strong>Want to sing too?</strong><span>Sign up to perform. Your name and phone carry over.</span></span><span class="me-cta-go">Sign up</span></a>`
@@ -124,7 +131,7 @@ async function checkPerformerFoodStatus(name) {
               </div>
               <span class="me-status" data-kind="ok">Yours</span>
             </div>
-            <div class="me-two">
+            ${foodOpen ? `<div class="me-two">
               <button type="button" id="change-food-btn" class="me-btn me-btn-primary">Change dish</button>
               <button type="button" id="release-food-btn" class="me-btn me-btn-danger">Release dish</button>
             </div>
@@ -144,27 +151,29 @@ async function checkPerformerFoodStatus(name) {
                 <button type="submit" id="confirm-release-btn" class="me-btn me-btn-danger">Release dish</button>
               </div>
             </form>
+            `
+              : `<p class="me-small">Dish changes are closed. Please ask an organizer if something must change.</p>`}
           </section>
-          ${sing}
+          ${foodOpen ? sing : ''}
         `;
 
-        document.getElementById('change-food-btn').addEventListener('click', () => {
+        if (foodOpen) document.getElementById('change-food-btn').addEventListener('click', () => {
           openFoodSelector(performerFoodSignup.item_id, performerFoodSignup.dish_description);
         });
 
         const releaseForm = document.getElementById('release-food-form');
         const releaseBtn = document.getElementById('release-food-btn');
-        releaseBtn.addEventListener('click', () => {
+        releaseBtn?.addEventListener('click', () => {
           document.getElementById('release-signer-name').value = selectedPerformer || '';
           releaseForm.classList.remove('hidden');
           document.getElementById('release-signer-phone').focus();
         });
-        document.getElementById('cancel-release-btn').addEventListener('click', () => {
+        document.getElementById('cancel-release-btn')?.addEventListener('click', () => {
           showInlineMessage(releaseForm, '');
           releaseForm.classList.add('hidden');
           releaseBtn.focus();
         });
-        releaseForm.addEventListener('submit', async (ev) => {
+        releaseForm?.addEventListener('submit', async (ev) => {
           ev.preventDefault();
           const signerName = document.getElementById('release-signer-name').value.trim();
           const signerPhone = document.getElementById('release-signer-phone').value.trim();

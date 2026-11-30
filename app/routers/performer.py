@@ -4,7 +4,7 @@ import os
 from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, HTTPException
 
-from app.features import feature_enabled
+from app.features import feature_enabled, guest_enabled
 from app.config import settings, get_setting
 from app.services.db_service import db_service, is_placeholder_song_title
 from app.services.backup_service import backup_service
@@ -81,9 +81,10 @@ def get_performer_profile(name: str):
     all_food_items = db_service.get_all_food_items_with_signups()
     serving_note = get_setting("food_serving_note", settings.signup.food_serving_note)
     food_enabled = feature_enabled("food_signup_enabled")
+    food_open = guest_enabled("food_signup_enabled")
     stage_performances_enabled = feature_enabled("stage_performances_enabled")
-    track_upload_enabled = feature_enabled("track_upload_enabled")
-    edits_enabled = feature_enabled("performer_edits_enabled")
+    track_upload_enabled = guest_enabled("track_upload_enabled")
+    edits_enabled = guest_enabled("performer_edits_enabled")
     allow_duets = feature_enabled("allow_duets")
 
     # When stage performances are disabled (e.g. potluck-only event), suppress performances & songs completely
@@ -121,6 +122,7 @@ def get_performer_profile(name: str):
         "counts": counts,
         "stage_performances_enabled": stage_performances_enabled,
         "food_enabled": food_enabled,
+        "food_open": food_open,
         "food_serving_note": serving_note,
         "track_upload_enabled": track_upload_enabled,
         "edits_enabled": edits_enabled,
@@ -167,7 +169,7 @@ def get_registered_participant_names():
 
 @router.post("/api/performer/performances")
 def add_performer_performance(payload: AddPerformanceRequest):
-    if not feature_enabled("performer_edits_enabled"):
+    if not guest_enabled("performer_edits_enabled"):
         raise HTTPException(status_code=400, detail="Performer self-service editing is currently locked for this event.")
 
     clean_name = payload.performer_name.strip()
@@ -288,7 +290,7 @@ def add_performer_performance(payload: AddPerformanceRequest):
 
 @router.put("/api/performer/rename")
 def rename_performer_endpoint(payload: PerformerRenameRequest):
-    if not feature_enabled("performer_edits_enabled"):
+    if not guest_enabled("performer_edits_enabled"):
         raise HTTPException(status_code=400, detail="Performer self-service editing is currently locked for this event.")
 
     old_name = payload.old_name.strip()

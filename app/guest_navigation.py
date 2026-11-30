@@ -2,7 +2,7 @@
 from html import escape
 import re
 
-from app.features import feature_enabled
+from app.features import feature_enabled, guest_enabled
 
 
 # Inline icons (same paths as the design boards) so the bar needs no script and does not shift on load.
@@ -59,13 +59,13 @@ def render_guest_navigation(html: str, path: str, *, staff: bool = False, staff_
     Markup a page wraps in <!--header-extra--> ... <!--/header-extra--> inside its own header is carried over.
     `keep_page_header` leaves the page's own header in place below the shared one (the console toolbar)."""
     stage = feature_enabled('stage_performances_enabled')
-    food = feature_enabled('food_signup_enabled')
+    food = guest_enabled('food_signup_enabled')
     links = [('/', 'Home')]
     if feature_enabled('dashboard_enabled'):
         links.append(('/schedule', 'Schedule' if stage else 'Food board'))
-    if feature_enabled('signup_enabled') or food:
+    if guest_enabled('signup_enabled') or food:
         links.append(('/signup', 'Sign up'))
-    if feature_enabled('performer_edits_enabled') or feature_enabled('track_upload_enabled') or food:
+    if guest_enabled('performer_edits_enabled') or guest_enabled('track_upload_enabled') or food:
         links.append(('/my-entry', 'My entry' if stage else 'My dish'))
     if feature_enabled('live_display_enabled'):
         links.append(('/live', 'Live'))
