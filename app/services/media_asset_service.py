@@ -10,6 +10,7 @@ from app.services.admin_service import admin_service
 from app.services.event_service import event_service
 from app.services.audio_workflow_service import audio_workflow_service
 from app.services.event_manager import event_manager
+from app.services import hero_video
 
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
 MAX_VIDEO_BYTES = 100 * 1024 * 1024
@@ -135,6 +136,8 @@ class MediaAssetService:
         url = f"/event-media/{quote(stored['name'])}"
         await self._run_finalizer(self._finish_poster_upload, event_id, event_dir, gallery_dir,
                                   stored["path"], stored["destination"], url)
+        if stored["destination"].lower().endswith(".gif"):
+            await self._run_finalizer(hero_video.ensure_hero_video, stored["destination"])
         return {"filename": stored["name"], "url": url}
 
     async def upload_gallery(self, upload) -> Dict[str, str]:

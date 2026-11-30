@@ -167,6 +167,36 @@
     setText('countdown-status-sub', '');
   }
 
+  // Hero poster. The server converts an uploaded GIF once into a looping MP4 with a still frame
+  // (poster_video_url, poster_still_url). If the MP4 fails to load, fall back to the original GIF.
+  function showHeroPoster(src, still, original) {
+    var isVideo = isVideoUrl(src);
+    var poster = $(isVideo ? 'event-poster-video' : 'event-poster-img');
+    var otherPoster = $(isVideo ? 'event-poster-img' : 'event-poster-video');
+    if (otherPoster) { if (otherPoster.pause) otherPoster.pause(); otherPoster.style.display = 'none'; otherPoster.hidden = true; }
+    poster.hidden = false;
+    poster.onload = poster.onloadeddata = function () {
+      poster.style.display = '';
+      $('hero').setAttribute('data-poster', 'img');
+    };
+    poster.onerror = function () {
+      if (original && original !== src) { showHeroPoster(original, '', ''); return; }
+      poster.style.display = 'none';
+      $('hero').setAttribute('data-poster', 'none');
+    };
+    if (isVideo) {
+      poster.muted = true;
+      poster.loop = true;
+      poster.autoplay = !reduceMotion;
+      if (still) poster.poster = still;
+    }
+    poster.src = src;
+    if (isVideo && !reduceMotion && poster.play) {
+      var playback = poster.play();
+      if (playback && playback.catch) playback.catch(function () {});
+    }
+  }
+
   // ---------------------------------------------------------------- event details
   function applyInfo(info) {
     flags = {
@@ -181,21 +211,7 @@
     document.body.setAttribute('data-mode', flags.stage === false ? 'potluck' : 'stage');
 
     if (info.poster_url) {
-      var isVideo = isVideoUrl(info.poster_url);
-      var poster = $(isVideo ? 'event-poster-video' : 'event-poster-img');
-      var otherPoster = $(isVideo ? 'event-poster-img' : 'event-poster-video');
-      if (otherPoster) { if (otherPoster.pause) otherPoster.pause(); otherPoster.style.display = 'none'; otherPoster.hidden = true; }
-      poster.hidden = false;
-      poster.onload = poster.onloadeddata = function () {
-        poster.style.display = '';
-        $('hero').setAttribute('data-poster', 'img');
-      };
-      poster.onerror = function () { poster.style.display = 'none'; $('hero').setAttribute('data-poster', 'none'); };
-      poster.src = info.poster_url;
-      if (isVideo && !reduceMotion && poster.play) {
-        var playback = poster.play();
-        if (playback && playback.catch) playback.catch(function () {});
-      }
+      showHeroPoster(info.poster_video_url || info.poster_url, info.poster_still_url, info.poster_url);
     }
 
     if (info.event_start_time_iso) {
