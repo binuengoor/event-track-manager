@@ -8,6 +8,45 @@ export function getAuthHeaders() {
   return headers;
 }
 
+// Sign-in handling. A 401/403 from any console action means the session is gone: ask for the PIN
+// and retry once. It is never an "offline" condition, so it must never reach the offline queue.
+export function isAuthFailure(res) {
+  return Boolean(res) && (res.status === 401 || res.status === 403);
+}
+
+let signInWaiters = [];
+export function waitForSignIn() {
+  return new Promise(resolve => {
+    signInWaiters.push(resolve);
+    if (hooks.showAuthModal) hooks.showAuthModal();
+  });
+}
+export function signInCompleted() {
+  const waiting = signInWaiters;
+  signInWaiters = [];
+  waiting.forEach(resolve => resolve());
+}
+
+export class AuthError extends Error {
+  constructor(message = 'Sign in again to continue') {
+    super(message);
+    this.name = 'AuthError';
+    this.isAuth = true;
+  }
+}
+
+// fetch() with fresh PIN headers on every attempt. On 401/403: open the PIN dialog, wait for a
+// successful sign-in, retry once. A second auth failure throws AuthError (callers must not queue it).
+export async function authedFetch(url, options = {}) {
+  const attempt = () => fetch(url, {...options, headers: {...(options.headers || {}), ...getAuthHeaders()}});
+  let res = await attempt();
+  if (!isAuthFailure(res)) return res;
+  await waitForSignIn();
+  res = await attempt();
+  if (isAuthFailure(res)) throw new AuthError();
+  return res;
+}
+
 export function showToast(message, type = 'success') {
   const toast = document.getElementById('toast');
   const msgEl = document.getElementById('toast-message');

@@ -1,7 +1,7 @@
 import { S, hooks, reorderLock } from "./state.js";
 import { createIdlePusher } from "./reorder.js";
 import { relayLiveSoon } from "./stage-sync.js";
-import { formatTimeAgo, getAuthHeaders, showToast } from "./util.js";
+import { authedFetch, formatTimeAgo, getAuthHeaders, showToast } from "./util.js";
 import { autoVaultSync } from "./vault-ui.js";
 
 // =============================================================================
@@ -10,7 +10,7 @@ import { autoVaultSync } from "./vault-ui.js";
 export async function pushSequenceQuiet() {
   if (!S.isSequenceDirty || !navigator.onLine) return;
   try {
-    const res = await fetch('/api/push-sequence', { method: 'POST', headers: getAuthHeaders() });
+    const res = await authedFetch('/api/push-sequence', { method: 'POST', headers: getAuthHeaders() });
     if (!res.ok) throw new Error('Failed to save the order');
     const data = await res.json();
     S.lastSyncedAt = data.last_synced_at;
@@ -45,7 +45,7 @@ export async function handleSyncButtonClick() {
   try {
     if (S.isSequenceDirty) {
       // Operator has uncommitted sequence order changes: push them now!
-      const pushRes = await fetch('/api/push-sequence', {
+      const pushRes = await authedFetch('/api/push-sequence', {
         method: 'POST',
         headers: getAuthHeaders()
       });
@@ -56,7 +56,7 @@ export async function handleSyncButtonClick() {
       showToast(`✓ Order saved for ${pushData.synced_count} acts. Track files renamed and export updated.`);
     } else {
       // Normal refresh
-      const syncRes = await fetch('/api/export-now', { method: 'POST', headers: getAuthHeaders() });
+      const syncRes = await authedFetch('/api/export-now', { method: 'POST', headers: getAuthHeaders() });
       if (syncRes.ok) {
         const syncData = await syncRes.json();
         S.lastSyncedAt = syncData.last_synced_at;

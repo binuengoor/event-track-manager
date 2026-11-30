@@ -1,6 +1,6 @@
 import { S, hooks } from "./state.js";
 import { appendOfflineAction, coordinatedOfflineQueueAvailable, drainOfflineQueue, getOfflineActions } from "./offline-actions.js";
-import { getAuthHeaders, showToast } from "./util.js";
+import { getAuthHeaders, isAuthFailure, showToast, waitForSignIn } from "./util.js";
 
 let offlineSaveFailure = false;
 let snapshotUnavailable = false;
@@ -79,8 +79,15 @@ export async function syncOfflineActions() {
 
   showToast(`⚡ Syncing ${actions.length} offline actions to server...`);
   let syncedCount;
+  let authRejected = false;
+  // A 401/403 during replay is a sign-in problem, not a network one: keep the queue, ask for the PIN, then resume.
+  const watchedFetch = async (url, options) => {
+    const res = await fetch(url, options);
+    if (isAuthFailure(res)) authRejected = true;
+    return res;
+  };
   try {
-    syncedCount = await drainOfflineQueue(getAuthHeaders, fetch, undefined, queued => {
+    syncedCount = await drainOfflineQueue(getAuthHeaders, watchedFetch, undefined, queued => {
       if (queued.intent?.session === consoleIntentSession) {
         actionReachedServer(queued.type, queued.entryId, queued.intent);
       } else if (queued.intent?.session && offlineAckChannel) {
@@ -99,6 +106,11 @@ export async function syncOfflineActions() {
   if (syncedCount > 0) {
     showToast(`✓ Successfully synced ${syncedCount} offline actions to server!`);
     await hooks.loadQueue();
+  }
+  if (authRejected) {
+    showToast('Signed out: sign in to send the waiting changes.', 'error');
+    await waitForSignIn();
+    await syncOfflineActions();
   }
 }
 

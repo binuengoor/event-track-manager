@@ -18,6 +18,8 @@ function consoleContext() {
     fetch:async(url,opts)=>{calls.push({url,opts}); if (failFetch) throw Error('network'); return {ok:true,json:async()=>({stage_notes:'Hello'})}},
     localStorage:{setItem(){if (failStorage) throw Error('storage full')}},
     showToast:(message,type)=>messages.push({message,type}), getAuthHeaders:()=>({}),
+    // The real authedFetch is covered in test_console_signed_out.cjs; here it is plain fetch (no 401 in these cases).
+    authedFetch:(url,opts)=>context.fetch(url,opts),
     S:{queue:[{entry_id:'PK-001',performance_status:'Upcoming',stage_notes:''}], currentCuedItem:null},
     hooks:{updateQueueStatsSummary(){}, applyFilter(){}, renderQueueList(){}, loadQueue:async()=>{}},
     updatePlayerBarState(){}, updatePlayerBarNotes(){},

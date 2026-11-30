@@ -31,6 +31,13 @@ export function createIdlePusher({push, idleMs = PUSH_IDLE_MS, setTimer = setTim
   };
 }
 
+// One-tap "Move to end": null when the act is missing or already last (nothing to save).
+export function moveToEnd(list, entryId) {
+  const from = list.findIndex(it => it.entry_id === entryId);
+  if (from < 0 || from === list.length - 1) return null;
+  return moveItem(list, from, list.length - 1);
+}
+
 export function moveItem(list, from, to) {
   const copy = list.slice();
   const [moved] = copy.splice(from, 1);

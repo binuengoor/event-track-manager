@@ -45,6 +45,28 @@
     return { cls: 'warn', label: 'Needs track', ready: false };
   }
 
+  /** Plain-text "needs a track" list: number, performer(s), song. No contact details. */
+  function needsTrackText(perfs) {
+    const need = sortLineup(perfs).filter((p) => !trackBadge(p).ready);
+    if (!need.length) return 'Every act has a track or does not need one.';
+    const lines = need.map((p) => {
+      const n = p.sequence_order == null ? '-' : String(p.sequence_order).padStart(2, '0');
+      const who = (p.performer_name || '') + (p.partner_name ? ` & ${p.partner_name}` : '');
+      return `${n}  ${who} - ${p.song_title || 'no song title yet'}`;
+    });
+    return `Acts that still need a backing track (${need.length}):\n${lines.join('\n')}`;
+  }
+
+  async function copyNeedsTrack() {
+    const text = needsTrackText(lineupAll);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Copied the needs-track list');
+    } catch (e) {
+      window.prompt('Copy this list (Ctrl/Cmd+C):', text);
+    }
+  }
+
   function sortLineup(perfs) {
     return (perfs || []).slice().sort((a, b) => {
       const x = a.sequence_order == null ? 9999 : a.sequence_order;
@@ -267,7 +289,10 @@
     const need = lineupAll.filter((p) => !trackBadge(p).ready).length;
     const video = lineupAll.filter((p) => String(p.media_type || '').toLowerCase() === 'video').length;
     const chip = (id, label, n) => `<button type="button" class="admin-chip" data-lf="${id}" aria-pressed="${lineupFilter === id}">${label} <span class="n">${n}</span></button>`;
-    box.innerHTML = chip('all', 'All', lineupAll.length) + chip('need', 'Needs track', need) + chip('video', 'Video', video);
+    box.innerHTML = chip('all', 'All', lineupAll.length) + chip('need', 'Needs track', need) + chip('video', 'Video', video)
+      + `<button type="button" class="admin-chip" data-copy-need title="Copy performer and song for every act that still needs a track">Copy needs-track list</button>`;
+    const copyBtn = box.querySelector('[data-copy-need]');
+    if (copyBtn) copyBtn.addEventListener('click', copyNeedsTrack);
     box.querySelectorAll('[data-lf]').forEach((b) => b.addEventListener('click', () => { lineupFilter = b.dataset.lf; renderLineupFilters(); renderLineupRows(); }));
   }
 
@@ -643,5 +668,5 @@
 
   if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', bind);
   window.adOpenClearDialog = openClearDialog;  // also used by the Manage events modal
-  window.AdminDash = { fmtBytes, trackBadge, sortLineup, confirmMatches, totalsFrom, typeBreakdown, daysUntil, fmtDuration };
+  window.AdminDash = { fmtBytes, trackBadge, needsTrackText, sortLineup, confirmMatches, totalsFrom, typeBreakdown, daysUntil, fmtDuration };
 })();

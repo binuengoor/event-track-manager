@@ -177,7 +177,7 @@ async def revalidate_static_assets(request, call_next):
 
 
 from app.routers import (
-    pages, auth, event, signup, food, performer, dashboard, admin, stage, audio, data, events, passcode
+    pages, auth, event, signup, food, performer, dashboard, admin, stage, audio, data, events, passcode, run_sheet
 )
 from app.routers.auth import is_admin
 from app.routers.passcode import get_current_passcode
@@ -186,7 +186,7 @@ PASSCODE_EXEMPT_EXACT = {"/robots.txt", "/favicon.ico", "/api/health", "/gate", 
 PASSCODE_EXEMPT_PREFIXES = (
     "/static/", "/data/", "/event-media/",
     "/api/live-status", "/api/live-stream",
-    "/admin", "/console", "/api/admin/", "/api/auth/",
+    "/admin", "/console", "/run-sheet", "/api/admin/", "/api/auth/",
 )
 
 
@@ -246,6 +246,7 @@ app.include_router(stage.router)
 app.include_router(audio.router)
 app.include_router(data.router)
 app.include_router(events.router)
+app.include_router(run_sheet.router)
 
 if __name__ == "__main__":
     import uvicorn

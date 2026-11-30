@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Run sheet</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 12px; max-width: 640px; margin-inline: auto; background: Canvas; color: CanvasText; }
+    h1 { font-size: 1.15rem; margin: 4px 0 2px; }
+    .sub { font-size: .8rem; opacity: .7; margin: 0 0 10px; }
+    .links { font-size: .85rem; margin-bottom: 10px; }
+    ol { list-style: none; margin: 0; padding: 0; }
+    li { display: grid; grid-template-columns: 2.4rem 1fr auto; gap: 2px 8px; padding: 10px 8px; border-bottom: 1px solid color-mix(in srgb, CanvasText 18%, transparent); align-items: center; }
+    li.current { background: color-mix(in srgb, #e11d48 22%, Canvas); border-left: 4px solid #e11d48; }
+    li.done { opacity: .5; }
+    .num { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.1rem; grid-row: span 2; }
+    .who { font-weight: 600; }
+    .song { font-size: .9rem; opacity: .8; grid-column: 2; }
+    .pill { font-size: .72rem; padding: 2px 8px; border-radius: 99px; border: 1px solid currentColor; grid-row: span 2; white-space: nowrap; }
+    .pill.need { color: #b45309; }
+    .pill.ok { color: #15803d; }
+    .now { font-size: .7rem; font-weight: 700; color: #e11d48; text-transform: uppercase; letter-spacing: .05em; }
+    #signin { display: none; margin: 24px 0; }
+    #signin input, #signin button { font-size: 1rem; padding: 10px; }
+    #err { color: #b91c1c; min-height: 1.2em; }
+  </style>
+</head>
+<body>
+  <h1>Run sheet</h1>
+  <p class="sub" id="updated" role="status">Loading...</p>
+  <p class="links"><a href="/console">Console</a> &middot; <a href="/admin">Admin</a></p>
+  <form id="signin">
+    <p>Organiser PIN needed to see the run sheet.</p>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" aria-label="Admin PIN">
+    <button type="submit">Sign in</button>
+    <p id="err" role="alert"></p>
+  </form>
+  <ol id="acts" aria-label="Running order"></ol>
+  <script src="/static/js/run-sheet.js"></script>
+</body>
+</html>

@@ -5,10 +5,10 @@ import { cueNextTrack, cueTrack, onDeckTarget, renderOnDeck, selectRow } from ".
 import { confirmIfPlaying } from "./disruption.js";
 import { bindHoldButton, createHoldConfirm } from "./hold-confirm.js";
 import { persistQueueSnapshot } from "./offline-sync.js";
-import { moveItem } from "./reorder.js";
+import { moveItem, moveToEnd } from "./reorder.js";
 import { relayLiveSoon } from "./stage-sync.js";
 import { idlePusher, setDirtyState } from "./sync-order.js";
-import { escapeHtml, getAuthHeaders, showToast } from "./util.js";
+import { authedFetch, escapeHtml, getAuthHeaders, showToast } from "./util.js";
 import { handleSingleTrackCache } from "./vault-ui.js";
 
 let draggedItemIndex = null;
@@ -192,6 +192,10 @@ export function renderQueueList() {
           <i data-lucide="${isAcoustic ? 'guitar' : 'disc-3'}"></i><span>${isCued ? 'Cued' : 'Cue'}</span>
         </button>
         ${!isDone ? `
+        <button type="button" class="btn-end-row c-act" title="Move this act to the end of the running order">
+          <i data-lucide="arrow-down-to-line"></i><span>To end</span>
+        </button>` : ''}
+        ${!isDone ? `
         <button type="button" class="btn-hold-row c-act c-act--warn ${isSkipped ? 'c-act--on' : ''}" title="${isSkipped ? 'Return performer to queue' : 'Put performer on hold / skip'}">
           <i data-lucide="${isSkipped ? 'play' : 'pause-circle'}"></i><span>${isSkipped ? 'Re-Queue' : 'Hold'}</span>
         </button>` : ''}
@@ -237,6 +241,19 @@ export function renderQueueList() {
       }
     });
 
+
+    const endBtn = row.querySelector('.btn-end-row');
+    if (endBtn) {
+      endBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const moved = moveToEnd(S.queue, item.entry_id);
+        if (!moved) { showToast('Already last in the running order.', 'info'); return; }
+        S.queue = moved;
+        S.filteredQueue = [...S.queue];
+        applyFilter();
+        await saveReorderedSequence();
+      });
+    }
 
     const holdBtn = row.querySelector('.btn-hold-row');
     if (holdBtn) {
@@ -341,7 +358,7 @@ export async function saveReorderedSequence() {
   }));
 
   try {
-    const res = await fetch('/api/reorder-queue', {
+    const res = await authedFetch('/api/reorder-queue', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
