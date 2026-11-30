@@ -247,7 +247,11 @@ def update_status(entry_id: str, payload: StatusUpdateRequest, _authorized: bool
     if payload.status not in VALID_STATUSES:
         raise HTTPException(status_code=400, detail=f"Status must be one of: {', '.join(VALID_STATUSES)}.")
     try:
-        event_service.update_status(entry_id, payload.status)
+        if event_service.normalize_status(payload.status) == "On Stage":
+            # Same rule as cueing: only one act can be on stage.
+            event_service.set_active_performance(entry_id)
+        else:
+            event_service.update_status(entry_id, payload.status)
         backup_service.trigger_backup()
         return {"status": "success", "entry_id": entry_id, "new_status": payload.status}
     except ValueError as e:

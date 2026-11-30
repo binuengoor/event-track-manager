@@ -68,3 +68,14 @@ def test_lists_stay_in_sequence_order_after_a_reorder():
     assert order == [ids[4]] + ids[:4]
     seqs = [p["sequence_order"] for p in live["up_next"] + live["upcoming"]]
     assert seqs == sorted(seqs)
+
+
+def test_marking_on_stage_by_status_also_clears_the_previous_act():
+    ids = _acts(2)
+    with TestClient(app) as client:
+        assert client.post(f"/api/set-active/{ids[0]}", headers=ADMIN).status_code == 200
+        res = client.patch(f"/api/status/{ids[1]}", json={"status": "On Stage"}, headers=ADMIN)
+        assert res.status_code == 200
+        states = _status(client, ids)
+        assert [e for e, s in states.items() if s == "On Stage"] == [ids[1]]
+        assert states[ids[0]] == "Upcoming"
