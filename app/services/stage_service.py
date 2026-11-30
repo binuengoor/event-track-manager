@@ -59,53 +59,13 @@ class StageService:
             elif p.performance_status in ("On Hold", "Skipped"):
                 on_hold.append(p)
             else:
-                if self.is_eligible_for_stage(p) and len(up_next) < 2:
+                # The audience sees the running order: backing-track readiness is an operator concern.
+                if len(up_next) < 2:
                     up_next.append(p)
                 else:
                     upcoming.append(p)
 
-        # Multi-tier sorting for upcoming performances based on LIVE_ORDER_BY
-        def get_sort_key(p):
-            strategy_fields = [f.strip().lower() for f in settings.live_order_by.split(",") if f.strip()]
-            key = []
-            for f in strategy_fields:
-                if f in ("readiness", "ready", "download_status", "no_track_status"):
-                    key.append(0 if self.is_eligible_for_stage(p) else 1)
-                elif f in ("age_group", "age"):
-                    ag = (p.age_group or "").lower()
-                    if not ag:
-                        for t in (p.extra_tags or []):
-                            if "junior" in t.lower():
-                                ag = "junior"
-                                break
-                            elif "senior" in t.lower():
-                                ag = "senior"
-                                break
-                    if "junior" in ag:
-                        key.append(0)
-                    elif "senior" in ag:
-                        key.append(1)
-                    else:
-                        key.append(2)
-                elif f in ("sequence", "sequence_order", "seq"):
-                    seq = p.sequence_order if p.sequence_order is not None and p.sequence_order > 0 else 9999
-                    key.append(seq)
-                elif f in ("performance_type", "type"):
-                    pt = (p.performance_type or "").lower()
-                    if "solo" in pt:
-                        key.append(0)
-                    elif "duet" in pt:
-                        key.append(1)
-                    elif "group" in pt:
-                        key.append(2)
-                    else:
-                        key.append(3)
-            seq = p.sequence_order if p.sequence_order is not None and p.sequence_order > 0 else 9999
-            key.append(seq)
-            key.append(getattr(p, "row_index", 0))
-            return tuple(key)
-
-        upcoming.sort(key=get_sort_key)
+        # `queue` is already in running order (sequence_order), so up_next and upcoming follow it as is.
 
         event_start_time = get_setting("event_start_time") or get_setting("event_date_time") or settings.event.start_time
         if not isinstance(event_start_time, str):

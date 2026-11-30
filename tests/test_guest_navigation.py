@@ -189,12 +189,12 @@ def test_live_status_says_whether_sign_ups_are_open_so_the_venue_screen_can_drop
         assert client.get('/api/live-status').json()['signups_open'] is False
 
 
-def test_live_sign_up_qr_starts_hidden_and_follows_the_sign_up_state():
+def test_live_tv_screen_has_no_sign_up_qr_code():
     from pathlib import Path
 
     static = Path(__file__).parents[1] / 'app' / 'static'
-    assert 'id="signup-qr-wrap" class="qr-wrap hidden"' in (static / 'live.html').read_text()
-    assert "show('signup-qr-wrap', data.signups_open === true)" in (static / 'js' / 'live' / 'live-view.js').read_text()
+    assert 'signup-qr' not in (static / 'live.html').read_text()
+    assert 'signup-qr' not in (static / 'js' / 'live' / 'live-view.js').read_text()
 
 
 def test_sign_up_shows_progress_on_both_paths_and_console_sheet_names_the_act():

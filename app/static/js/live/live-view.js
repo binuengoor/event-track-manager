@@ -104,7 +104,6 @@
     show('countdown-card', mode === 'prestart');
     show('doors-open-pill', mode === 'prestart' && Boolean(String(data.doors_open_time || '').trim()));
     show('post-event-qr-wrap', mode === 'ended' && Boolean(postEventQrUrl));
-    show('signup-qr-wrap', data.signups_open === true);  // no sign-up QR once registration is closed
     show('now-performing-card', mode === 'live');
     const label = $('section-status-text');
     if (label) label.textContent = mode === 'prestart' ? 'Stage Countdown' : 'Now on Stage';
@@ -196,6 +195,7 @@
       $('now-seq-wrap').classList.remove('hidden');
       songEl.textContent = song;
       nowCard.classList.toggle('is-long', song.length > 22 || L.actName(np).length > 30);
+      nowCard.classList.toggle('is-xlong', song.length > 70 || L.actName(np).length > 70);
       nowCard.classList.toggle('no-song', !song);
       $('now-performer-name').textContent = L.actName(np);
       $('now-meta').textContent = actMeta(np);
@@ -204,13 +204,13 @@
       $('now-seq-badge').textContent = '--';
       $('now-seq-wrap').classList.add('hidden');
       songEl.textContent = '';
-      nowCard.classList.remove('is-long');
+      nowCard.classList.remove('is-long', 'is-xlong');
       nowCard.classList.add('no-song');
       $('now-performer-name').innerHTML = '<span class="lv-waiting">Waiting for the next performance...</span>';
       $('now-meta').textContent = 'Stage in preparation';
     }
 
-    // Up next (the server sends at most two ready acts)
+    // Up next (the server sends the next two acts in running order)
     const upNext = (data.up_next || []).slice(0, 2);
     $('up-next-container').innerHTML = upNext.map((item, idx) => `
       <div class="next-card${idx === 0 ? ' is-first' : ''}">
@@ -220,7 +220,8 @@
       </div>`).join('');
 
     // Upcoming queue
-    const upcoming = data.upcoming || [];
+    // Before the show there is no Up next block, so list the first acts here too.
+    const upcoming = currentMode() === 'prestart' ? (data.up_next || []).concat(data.upcoming || []) : (data.upcoming || []);
     $('upcoming-section').classList.toggle('hidden', upcoming.length === 0);
     $('upcoming-count').textContent = `${upcoming.length} scheduled`;
     $('upcoming-list').innerHTML = upcoming.map(item => `
@@ -356,17 +357,6 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    // Footer QR for the sign-up link (>= 56 px; the size follows the screen state in live.css).
-    const url = `${location.origin}/signup`;
-    const qrBox = $('signup-qr');
-    try {
-      qrBox.innerHTML = window.EtmQr.toSvg(url, { label: 'QR code: sign up to perform next time' });
-      qrBox.setAttribute('aria-label', 'QR code to sign up');
-      $('signup-url').textContent = url.replace(/^https?:\/\//, '');
-    } catch (e) {
-      qrBox.classList.add('hidden');
-    }
-
     startChannel();
     fetchLiveStatus();
     let pollMs = 20000, pollTimer = setInterval(fetchLiveStatus, pollMs);

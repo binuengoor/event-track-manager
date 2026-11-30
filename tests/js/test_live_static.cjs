@@ -22,14 +22,14 @@ test('live: no age badges, stage notes or phones are rendered', () => {
 test('live: sanitized acoustic flag is consumed by the venue screen', () => {
   assert.match(read('js/live/live-view.js'), /L\.isAcousticAct\(np\)/);
 });
-test('live: uses etm-live channel, wake lock, refresh without POST, signup QR with aria-label', () => {
+test('live: uses etm-live channel, wake lock, refresh without POST, no sign-up QR on the TV screen, long titles wrap', () => {
   assert.match(liveSrc, /etm-live/);
   assert.match(read('js/live/wake-lock-lite.js'), /visibilitychange/);
   assert.match(liveSrc, /wake-lock-lite/);
   assert.doesNotMatch(read('js/live/live-view.js'), /method:\s*'POST'/);
-  assert.match(read('live.html'), /id="signup-qr"[^>]*>/);
-  assert.match(read('js/live/live-view.js'), /aria-label/);
-  assert.match(read('css/live.css'), /#signup-qr \{ width: 56px/);  // >= 56 px (88 px before the show)
+  assert.doesNotMatch(read('live.html'), /signup-qr/);
+  assert.doesNotMatch(read('js/live/live-view.js'), /signup-qr/);
+  assert.doesNotMatch(read('live.html'), /id="now-(song-title|performer-name)"[^>]*tv-clamp2/);
 });
 test('live: header keeps a nav element (page shell rewrites it) and ended state exists', () => {
   const html = read('live.html');
