@@ -163,8 +163,13 @@ class EventService:
 
     # ------------------------------------------------------------------ stage state
     def set_active_performance(self, entry_id: str) -> bool:
-        self.update_status(entry_id, "On Stage")
-        self.active_entry_id = entry_id
+        # Only one act can be on stage: put any other On Stage act back to Upcoming in the same operation.
+        with self._lock:
+            for p in db_service.get_all_performances():
+                if p["entry_id"] != entry_id and self.normalize_status(p.get("performance_status") or "") == "On Stage":
+                    self.update_status(p["entry_id"], "Upcoming")
+            self.update_status(entry_id, "On Stage")
+            self.active_entry_id = entry_id
         return True
 
     def clear_active_performance(self) -> bool:
