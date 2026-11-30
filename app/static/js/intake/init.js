@@ -36,6 +36,16 @@ async function initEventInfo() {
         window.adaptNavigationForEventConfig(data);
       }
 
+      // Edits off (admin switch, or the event has finished): say so up front, before a name is picked.
+      if (data.stage_performances_enabled !== false && data.performer_edits_enabled === false) {
+        const finished = data.event_phase === 'finished';
+        const text = document.getElementById('edits-closed-text');
+        if (text) text.textContent = finished
+          ? 'This event has finished, so entries can no longer be changed. Thank you for taking part.'
+          : 'The organizers have closed changes to entries. Please ask an organizer if something must change.';
+        document.getElementById('edits-closed-notice')?.classList.remove('hidden');
+      }
+
       // Only offer the track formats this event accepts (audio, video, or both)
       if (Array.isArray(data.allowed_media)) allowedMedia = data.allowed_media;
       if (Array.isArray(data.allowed_media) && data.allowed_media.length === 1) {

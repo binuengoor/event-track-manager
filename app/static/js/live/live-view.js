@@ -62,7 +62,7 @@
     const map = {
       prestart: ['chip wait', 'Starting soon'],
       live: ['chip live', live],
-      ended: ['chip ended', 'Show ended'],
+      ended: ['chip ended', 'Show finished'],
       off: ['chip wait', 'Off'],
     };
     const [cls, label] = map[mode] || map.live;
@@ -157,6 +157,8 @@
 
   function renderLiveStatus(data) {
     const prevAnn = state.announcement;
+    // Console broadcasts carry no event_phase; keep the last one the server sent.
+    if (data && !data.event_phase && state.status && state.status.event_phase) data.event_phase = state.status.event_phase;
     state.status = data;
     state.announcement = L.cleanAnnouncement(data.announcement != null ? data.announcement : prevAnn);
     paint();

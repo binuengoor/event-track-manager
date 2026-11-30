@@ -4,7 +4,7 @@ from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, HTTPException, Depends, Request
 
 from app.config import settings, get_setting
-from app.features import require_feature
+from app.features import feature_enabled, require_feature
 from app.services.db_service import db_service
 from app.services.backup_service import backup_service
 from app.routers.auth import verify_admin_pin
@@ -33,6 +33,15 @@ def _food_admin(request: Request) -> bool:
     if request.headers.get("X-Admin-PIN") or request.cookies.get("admin_session"):
         return verify_admin_pin(request)
     return False
+
+
+def _require_food_open(admin: bool) -> None:
+    """Guests need the switch AND the event phase; an admin is held back only by the switch."""
+    if admin:
+        if not feature_enabled("food_signup_enabled"):
+            raise HTTPException(status_code=400, detail="Food sign-up is currently disabled.")
+    else:
+        require_feature("food_signup_enabled", "Food sign-up is currently disabled.")
 
 
 # =============================================================================
@@ -79,8 +88,8 @@ def claim_food_item_endpoint(payload: FoodClaimRequest):
 
 @router.put("/api/signup/food/{signup_id}")
 def update_food_signup_endpoint(signup_id: str, payload: FoodUpdateRequest, request: Request):
-    require_feature("food_signup_enabled", "Food sign-up is currently disabled.")
     admin = _food_admin(request)
+    _require_food_open(admin)
     all_items_before = db_service.get_all_food_items_with_signups()
     target_before = next((it for it in all_items_before if it.get("signup_id") == signup_id), None)
     signer = target_before.get("signer_name", "Participant") if target_before else "Participant"
@@ -121,8 +130,8 @@ def update_food_signup_endpoint(signup_id: str, payload: FoodUpdateRequest, requ
 
 @router.delete("/api/signup/food/{signup_id}")
 def release_food_signup_endpoint(signup_id: str, request: Request, payload: Optional[FoodOwnershipProof] = None):
-    require_feature("food_signup_enabled", "Food sign-up is currently disabled.")
     admin = _food_admin(request)
+    _require_food_open(admin)
     all_items_before = db_service.get_all_food_items_with_signups()
     target_before = next((it for it in all_items_before if it.get("signup_id") == signup_id), None)
     signer = target_before.get("signer_name", "Participant") if target_before else "Participant"

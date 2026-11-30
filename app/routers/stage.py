@@ -6,7 +6,8 @@ import asyncio
 from fastapi import APIRouter, HTTPException, Depends, Request, Response
 from fastapi.responses import JSONResponse
 
-from app.features import feature_enabled
+from app.features import feature_enabled, guest_enabled
+from app.event_phase import current_phase
 from app.config import settings, get_setting
 from app.services.stage_service import stage_service
 from app.services.audio_service import audio_service
@@ -89,7 +90,8 @@ def get_live_status(request: Request):
     status["event_subtitle"] = get_setting("event_subtitle", status.get("event_subtitle"))
     status["live_display_enabled"] = feature_enabled("live_display_enabled")
     # The venue screen shows the sign-up QR code only while guests can still sign up.
-    status["signups_open"] = feature_enabled("signup_enabled") or feature_enabled("food_signup_enabled")
+    status["signups_open"] = guest_enabled("signup_enabled") or guest_enabled("food_signup_enabled")
+    status["event_phase"] = current_phase()
     if not status["live_display_enabled"]:
         for key in ("now_performing",):
             status[key] = None

@@ -104,6 +104,13 @@ async function checkPerformerFoodStatus(name) {
       }
 
       performerFoodSignup = data.food_signup;
+      const foodOpen = data.food_open !== false;
+      // Dish changes close when the show starts: keep showing their dish, but only as a read-only card.
+      if (!foodOpen && !(performerFoodSignup && performerFoodSignup.item_id)) {
+        ctaSection.classList.add('hidden');
+        document.getElementById('food-selector-card')?.classList.add('hidden');
+        return true;
+      }
       // Dish-only people can still sign up to perform; their name and phone carry over on the sign-up page.
       const sing = (data.stage_performances_enabled !== false && !(data.performances || []).length)
         ? `<a href="/signup" class="me-cta"><span class="me-cta-text"><strong>Want to sing too?</strong><span>Sign up to perform. Your name and phone carry over.</span></span><span class="me-cta-go">Sign up</span></a>`
@@ -122,20 +129,21 @@ async function checkPerformerFoodStatus(name) {
               </div>
               <span class="me-status" data-kind="ok">Yours</span>
             </div>
-            <div class="me-two">
+            ${foodOpen ? `<div class="me-two">
               <button type="button" id="change-food-btn" class="me-btn me-btn-primary">Change dish</button>
               <button type="button" id="release-food-btn" class="me-btn me-btn-danger">Release dish</button>
             </div>
-            <p class="me-small">Releasing frees the slot for someone else. You will be asked to confirm. You can pick another dish any time.</p>
+            <p class="me-small">Releasing frees the slot for someone else. You will be asked to confirm. You can pick another dish any time.</p>`
+              : `<p class="me-small">Dish changes are closed. Please ask an organizer if something must change.</p>`}
           </section>
-          ${sing}
+          ${foodOpen ? sing : ''}
         `;
 
-        document.getElementById('change-food-btn').addEventListener('click', () => {
+        if (foodOpen) document.getElementById('change-food-btn').addEventListener('click', () => {
           openFoodSelector(performerFoodSignup.item_id, performerFoodSignup.dish_description);
         });
 
-        document.getElementById('release-food-btn').addEventListener('click', async () => {
+        if (foodOpen) document.getElementById('release-food-btn').addEventListener('click', async () => {
           if (!confirm(`Release "${performerFoodSignup.item_name}"?\n\nThis frees the slot for someone else. You can pick another dish any time.`)) return;
           const signerName = prompt('Enter the full name used to claim this dish:');
           if (signerName === null) return;

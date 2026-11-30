@@ -75,6 +75,14 @@ function applyAvailability() {
   if (closed) {
     title.textContent = "Sign-up status";
     desc.textContent = "Sign-ups are closed.";
+    const phase = (state.config || {}).event_phase;
+    const lead = $("closed-lead");
+    if (lead && phase === "live") {
+      lead.innerHTML = "<strong>Sign-ups closed when the show started.</strong> For a late sign-up, please ask a coordinator at the venue.";
+    } else if (lead && phase === "finished") {
+      $("closed-title").textContent = "This event has finished";
+      lead.innerHTML = "<strong>Thank you for coming.</strong> Sign-ups are closed. See you at the next one.";
+    }
   } else if (perform && !dish) {
     title.textContent = "Sign up to perform";
     desc.textContent = "Register your song for the stage lineup.";

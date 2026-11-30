@@ -1,7 +1,8 @@
 import logging
 from fastapi import APIRouter
 
-from app.features import feature_enabled, public_flags
+from app.features import guest_enabled, public_flags
+from app.event_phase import current_phase, event_start_text, event_time_range_text, event_window
 from app.config import settings, get_setting, parse_event_datetime
 from app.services.downloader_client import downloader_client
 from app.services.audio_workflow_service import audio_workflow_service
@@ -22,15 +23,16 @@ def get_event_info():
     header_brand_subtitle = get_setting("header_brand_subtitle") or getattr(settings.event, "header_brand_subtitle", "Musical Night")
     event_name = get_setting("event_name") or settings.event.name
     event_subtitle = get_setting("event_subtitle") or settings.event.subtitle
-    start_time = get_setting("event_start_time") or get_setting("event_date_time") or settings.event.start_time
+    start_time = event_start_text()
     venue = get_setting("event_venue") or get_setting("venue") or settings.event.venue
-    time_range = get_setting("time_range") or get_setting("event_time_range") or settings.event.time_range
+    time_range = event_time_range_text()
     general_notes = get_setting("general_notes") or settings.event.general_notes or ""
 
     hero_tag_primary = get_setting("hero_tag_primary") or getattr(settings.event, "hero_tag_primary", "Musical Evening")
     hero_tag_status = get_setting("hero_tag_status") or getattr(settings.event, "hero_tag_status", "Stage Ready")
 
-    payment_enabled = feature_enabled("payment_enabled")
+    payment_enabled = guest_enabled("payment_enabled")
+    window = event_window()
     effective_payment_url = payment_url if payment_enabled else ""
 
     return {
@@ -43,6 +45,8 @@ def get_event_info():
         "app_subtitle": event_subtitle,
         "event_start_time": start_time,
         "event_start_time_iso": parse_event_datetime(start_time),
+        "event_end_time_iso": window[1].isoformat() if window else None,
+        "event_phase": current_phase(),
         "poster_url": poster_url,
         "venue": venue,
         "time_range": time_range,
@@ -52,6 +56,12 @@ def get_event_info():
         "payment_url": effective_payment_url,
         "payment_enabled": payment_enabled,
         **public_flags(),
+        # What guests may still do right now (switch AND phase). The plain *_enabled flags above say what the event
+        # offers at all, so the food board stays visible while "Bring a dish" is closed.
+        "signup_enabled": guest_enabled("signup_enabled"),
+        "track_upload_enabled": guest_enabled("track_upload_enabled"),
+        "performer_edits_enabled": guest_enabled("performer_edits_enabled"),
+        "food_signup_open": guest_enabled("food_signup_enabled"),
         "allowed_media": get_setting("allowed_media", ["audio", "video"]),
         "setup_completed": bool(get_setting("setup_completed", False)),
         "max_audio_upload_mb": audio_workflow_service.upload_limit_mb(False),

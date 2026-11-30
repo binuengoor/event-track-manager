@@ -8,7 +8,7 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse
 
-from app.features import feature_enabled
+from app.features import guest_enabled
 from app.services.event_service import event_service
 from app.services.audio_service import audio_service
 from app.services.track_store import mime_type_for, media_type_for
@@ -43,7 +43,7 @@ async def upload_track(
 ):
     raw_path = None
     try:
-        if not feature_enabled("track_upload_enabled"):
+        if not guest_enabled("track_upload_enabled"):
             raise UploadDisabledError("Backing track uploads are currently disabled for this event.")
         original_filename = file.filename if file else None
         if file:

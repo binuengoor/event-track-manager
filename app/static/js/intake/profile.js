@@ -213,6 +213,15 @@ async function handlePerformerSelected(name) {
   const uploadsEnabled = !window.performerProfileData || window.performerProfileData.track_upload_enabled !== false;
   const acousticNotice = document.getElementById('acoustic-event-notice-card');
   if (!uploadsEnabled) {
+    const phase = window.eventInfo && window.eventInfo.event_phase;
+    if (phase === 'live' || phase === 'finished') {
+      const t = document.getElementById('acoustic-notice-title');
+      const p = document.getElementById('acoustic-notice-text');
+      if (t) t.textContent = 'Track uploads are closed';
+      if (p) p.textContent = phase === 'live'
+        ? 'The show has started, so backing tracks can no longer be uploaded or replaced.'
+        : 'The event has finished, so backing tracks can no longer be uploaded.';
+    }
     if (acousticNotice) acousticNotice.classList.remove('hidden');
     if (uploadSection) uploadSection.classList.add('hidden');
   } else {

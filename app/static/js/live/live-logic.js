@@ -13,7 +13,7 @@
 
   // off | prestart | live | ended
   //  off      live display disabled by the organiser
-  //  ended    the show ran and nothing is left to perform (never shows Now on Stage again)
+  //  ended    the show ran and nothing is left to perform, or the event end time has passed with nobody on stage
   //  prestart start time is in the future and nothing is on stage
   //  live     everything else (including "waiting for the next act")
   function selectState(data, nowMs, startMs) {
@@ -23,6 +23,8 @@
     if (onStage) return 'live';
     const remaining = has(data.up_next) || has(data.upcoming) || has(data.on_hold);
     if (!remaining && has(data.performed)) return 'ended';
+    // The server's clock says the event is over (and nobody is still on stage): finished, even with acts unmarked.
+    if (data.event_phase === 'finished') return 'ended';
     if (Number.isFinite(startMs) && Number.isFinite(nowMs) && startMs - nowMs > 0) return 'prestart';
     return 'live';
   }
