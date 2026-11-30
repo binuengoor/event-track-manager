@@ -95,7 +95,28 @@ class AdminService:
             for p in preset_lib.PRESET_CATALOG
         ]
 
-    def apply_preset(self, preset_name: str, expected_event_id: Optional[str] = None) -> Dict[str, Any]:
+    # ------------------------------------------------------------------ edit stamps (two admins at once)
+    STALE_SETTINGS_MESSAGE = "Someone else saved these settings first. Reload this page to see their changes, then make yours again."
+    STALE_PARTICIPANT_MESSAGE = "Someone else saved this entry first. Reload to see their changes, then make yours again."
+    _STAMP_EXEMPT_KEYS = {"wizard_step", "wizard_draft"}   # setup-wizard autosave is not a settings edit
+
+    @staticmethod
+    def settings_version() -> str:
+        return db_service.get_meta("settings_version") or "0"
+
+    def _bump_settings_version(self, keys=()) -> None:
+        if keys and set(keys) <= self._STAMP_EXEMPT_KEYS:
+            return
+        db_service.set_meta("settings_version", str(int(self.settings_version()) + 1))
+
+    def _check_settings_version(self, expected_version: Optional[str]) -> None:
+        """Refuses a save made from a page that loaded an older copy of the settings (409)."""
+        if expected_version is not None and str(expected_version) != self.settings_version():
+            from fastapi import HTTPException
+            raise HTTPException(status_code=409, detail=self.STALE_SETTINGS_MESSAGE)
+
+    def apply_preset(self, preset_name: str, expected_event_id: Optional[str] = None,
+                     expected_version: Optional[str] = None) -> Dict[str, Any]:
         """Applies a named preset: feature flags plus sign-up rules. Never deletes data."""
         preset = preset_name.strip().lower()
         if preset not in preset_lib.PRESETS_BY_ID:
@@ -104,7 +125,11 @@ class AdminService:
         from app.services.event_service import event_service
         with event_service._lock:
             self._check_expected_event(expected_event_id)
-            return self._apply_preset_locked(preset)
+            self._check_settings_version(expected_version)
+            result = self._apply_preset_locked(preset)
+            self._bump_settings_version()
+            result["settings_version"] = self.settings_version()
+            return result
 
     def _apply_preset_locked(self, preset: str) -> Dict[str, Any]:
         before = self.get_settings()
@@ -130,7 +155,8 @@ class AdminService:
             from fastapi import HTTPException
             raise HTTPException(status_code=409, detail="The active event changed. Reload before saving.")
 
-    def update_settings(self, items: Dict[str, Any], expected_event_id: Optional[str] = None) -> int:
+    def update_settings(self, items: Dict[str, Any], expected_event_id: Optional[str] = None,
+                        expected_version: Optional[str] = None) -> int:
         """Validates and updates custom settings; wizard state is committed as one event-scoped transaction."""
         if "header_brand_title" in items and isinstance(items["header_brand_title"], str) and len(items["header_brand_title"].strip()) > 35:
             raise ValueError("Header Brand Title cannot exceed 35 characters.")
@@ -142,6 +168,16 @@ class AdminService:
             raise ValueError("Event Subtitle cannot exceed 80 characters.")
 
         cleaned = self._validate_settings(items)
+        # one date field: event_start_time is the source of truth and event_date_time just mirrors it
+        if "event_start_time" in cleaned or "event_date_time" in cleaned:
+            date_value = (cleaned.get("event_start_time") or cleaned.get("event_date_time") or "").strip()
+            cleaned["event_start_time"] = cleaned["event_date_time"] = date_value
+        if "event_name" in cleaned:
+            from app.services.event_manager import event_manager, EventManagerError
+            try:
+                event_manager.check_rename(cleaned["event_name"], str(self.get_settings().get("event_name") or ""))
+            except EventManagerError as ex:
+                raise ValueError(str(ex))
         has_wizard_progress = bool({"wizard_step", "wizard_draft"} & set(cleaned))
         if has_wizard_progress and not expected_event_id:
             raise ValueError("Wizard progress saves require expected_event_id.")
@@ -151,13 +187,15 @@ class AdminService:
 
         before = activity_log.current_settings(cleaned)
         from app.services.event_service import event_service
-        if has_wizard_progress or expected_event_id is not None or cleaned.get("setup_completed") is True:
-            with event_service._lock:
-                self._check_expected_event(expected_event_id)
+        with event_service._lock:
+            self._check_expected_event(expected_event_id)
+            self._check_settings_version(expected_version)
+            if has_wizard_progress or expected_event_id is not None or cleaned.get("setup_completed") is True:
                 self._write_settings_transaction(cleaned)
-        else:
-            for key, value in cleaned.items():
-                db_service.set_app_setting(key, value)
+            else:
+                for key, value in cleaned.items():
+                    db_service.set_app_setting(key, value)
+            self._bump_settings_version(cleaned.keys())
         activity_log.log_settings_changes(before, cleaned)
         backup_service.trigger_backup()
         return len(cleaned)
@@ -474,11 +512,15 @@ class AdminService:
             raise ValueError("Running-order numbers must be 1 or higher.")
         check_field_limits(payload)
 
-    def update_participant(self, entry_id: str, update_payload: Dict[str, Any]) -> Dict[str, Any]:
+    def update_participant(self, entry_id: str, update_payload: Dict[str, Any],
+                           expected_last_updated: Optional[str] = None) -> Dict[str, Any]:
         """Handles administrative edits to a participant's entry, cascading renames and food bindings."""
         old_perf = db_service.get_performance(entry_id)
         if not old_perf:
             raise PerformanceNotFoundError("Participant/performance entry not found.")
+        if expected_last_updated is not None and (old_perf.get("last_updated") or "") != expected_last_updated:
+            from fastapi import HTTPException
+            raise HTTPException(status_code=409, detail=self.STALE_PARTICIPANT_MESSAGE)
 
         self._validate_participant_update(update_payload)
         old_performer_name = (old_perf.get("performer_name") or "").strip()

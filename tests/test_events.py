@@ -91,9 +91,10 @@ def test_switching_back_restores_the_old_events_data_and_keeps_them_separate(adm
     assert ids["event-b"]["performances"] == 1
 
 
-def test_duplicate_names_get_unique_folders(admin):
+def test_names_that_make_the_same_folder_get_unique_folders(admin):
+    # exact duplicate names are now refused (see test_events_admin_safety); different names with one slug are fine
     a = admin.post("/api/admin/events", json={"name": "Same Name"}).json()["event"]["id"]
-    b = admin.post("/api/admin/events", json={"name": "Same Name"}).json()["event"]["id"]
+    b = admin.post("/api/admin/events", json={"name": "Same Name!"}).json()["event"]["id"]
     assert (a, b) == ("same-name", "same-name-2")
 
 

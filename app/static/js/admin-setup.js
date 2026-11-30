@@ -99,7 +99,7 @@
     document.getElementById('preset-cancel').onclick = () => { selectedPreset = null; box.classList.add('hidden'); renderPresets(); };
     document.getElementById('preset-apply').onclick = async () => {
       try {
-        await api('/api/admin/apply-preset', jsonOpts('POST', { preset: p.id }));
+        await api('/api/admin/apply-preset', jsonOpts('POST', { preset: p.id, expected_settings_version: (typeof adminSettingsVersion !== 'undefined' ? adminSettingsVersion : null) }));
         showToast(`"${p.name}" applied`);
         selectedPreset = null;
         box.classList.add('hidden');
@@ -213,6 +213,25 @@
     return steps;
   }
 
+  const BASIC_LABEL = { event_name: 'Event name', event_subtitle: 'Tagline / date line', event_start_time: 'Start', event_time_range: 'Time range', event_venue: 'Venue' };
+  const RULE_LABEL = { max_performances_per_participant: 'Songs per person', max_solo_per_participant: 'Solo songs per person', allowed_media: 'Backing tracks allowed' };
+  const shown = (v) => (Array.isArray(v) ? v.join(' and ') : (v === undefined || v === null || v === '' ? '(empty)' : String(v)));
+
+  /** Everything Finish will change from the current settings: preset changes first, then what the organiser typed. */
+  function wizardChanges(preset, basics, rules, current) {
+    const out = [];
+    const ruled = new Set(Object.keys(rules || {}));
+    ((preset && preset.changes) || []).forEach((c) => { if (!ruled.has(c.key)) out.push({ label: c.label, from: c.from, to: c.to }); });
+    Object.keys(rules || {}).forEach((k) => {
+      if (shown(current[k]) !== shown(rules[k])) out.push({ label: RULE_LABEL[k] || k, from: shown(current[k]), to: shown(rules[k]) });
+    });
+    Object.keys(basics || {}).forEach((k) => {
+      if (basics[k] && shown(current[k]) !== shown(basics[k])) out.push({ label: BASIC_LABEL[k] || k, from: shown(current[k]), to: shown(basics[k]) });
+    });
+    return out;
+  }
+  window.wizardChanges = wizardChanges;
+
   const STEP_LABEL = { type: 'Type', basics: 'Basics', food: 'Potluck', rules: 'Rules', done: 'Review' };
   const CHECK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
@@ -289,9 +308,15 @@
         <div class="as-summary-row"><span>Name</span><strong>${esc(wiz.basics.event_name || s.event_name || '')}</strong></div>
         ${wiz.rules.max_performances_per_participant != null ? `<div class="as-summary-row"><span>Songs per person</span><strong>${wiz.rules.max_performances_per_participant} (${wiz.rules.max_solo_per_participant} solo)</strong></div>` : ''}
         ${foodCount ? `<div class="as-summary-row"><span>Potluck items to add</span><strong>${foodCount} lines</strong></div>` : ''}</div>
+        <div id="wizard-changes"><h3 class="as-label">What will change from your current settings</h3>${wizardChangesHtml(wizardChanges(p, wiz.basics, wiz.rules, s))}</div>
         <p class="as-dialog-sub" style="margin:0">Finish applies the preset, saves these details, and opens your event. Share <code class="as-code">/signup</code> with participants.</p>`;
     }
     if (window.lucide) lucide.createIcons();
+  }
+
+  function wizardChangesHtml(changes) {
+    if (!changes.length) return '<p class="as-help">Nothing in your current settings changes.</p>';
+    return `<ul class="as-changes">${changes.map((c) => `<li><span>${esc(c.label)}</span><span><span class="from">${esc(c.from)}</span><span class="as-hidden-label"> changes to </span><span class="arrow" aria-hidden="true"> &rarr; </span><strong class="to">${esc(c.to)}</strong></span></li>`).join('')}</ul>`;
   }
 
   function collectStep() {

@@ -1,4 +1,5 @@
 let adminSettings = {};
+let adminSettingsVersion = null;   // stamp of the settings this page loaded; a save from a stale page is refused (409)
 let foodGroups = [];
 let foodItems = [];
 let perfTypes = [];
@@ -329,6 +330,7 @@ async function loadSettings() {
     const res = await fetch("/api/admin/settings");
     if (!res.ok) return;
     adminSettings = await res.json();
+    adminSettingsVersion = adminSettings.settings_version ?? null;
 
     // Event details
     setValue("setting-theme-accent", adminSettings.theme_accent || "coral");
@@ -514,15 +516,42 @@ function updateFoodToggleButton(enabled) {
   }
 }
 
+/** Persistent notice for a refused stale save: someone else saved first, so the admin must reload. */
+function showStaleBanner(message) {
+  let box = document.getElementById("stale-save-banner");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "stale-save-banner";
+    box.setAttribute("role", "alert");
+    box.style.cssText = "position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;padding:14px 16px;border-radius:14px;background:#7f1d1d;color:#fff;font:600 14px system-ui,sans-serif;display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 8px 30px rgba(0,0,0,.4)";
+    document.body.appendChild(box);
+  }
+  box.innerHTML = "";
+  const text = document.createElement("span");
+  text.textContent = message;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.textContent = "Reload";
+  btn.style.cssText = "padding:8px 14px;border-radius:10px;border:0;background:#fff;color:#7f1d1d;font-weight:700;cursor:pointer";
+  btn.onclick = () => location.reload();
+  box.append(text, btn);
+}
+
 async function updateSettingsApi(settingsObj, successMsg) {
   try {
     const res = await fetch("/api/admin/settings", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(settingsObj)
+      body: JSON.stringify({ settings: settingsObj, expected_settings_version: adminSettingsVersion })
     });
     if (res.ok) {
+      try { const data = await res.json(); if (data && data.settings_version) adminSettingsVersion = data.settings_version; } catch (e) { /* no body */ }
       showToast(successMsg);
+    } else if (res.status === 409) {
+      let detail = "Someone else saved first. Reload this page to see their changes.";
+      try { const data = await res.json(); if (data && data.detail) detail = data.detail; } catch (e) { /* no body */ }
+      showStaleBanner(detail);
+      showToast("Not saved: " + detail, true);
     } else {
       showToast("Failed to save settings", true);
     }

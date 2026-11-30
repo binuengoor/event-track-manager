@@ -248,7 +248,7 @@
     el('ov-preset-cancel').onclick = () => { pendingPreset = null; renderPresets(); renderPresetPreview(); };
     el('ov-preset-apply').onclick = async () => {
       try {
-        await api('/api/admin/apply-preset', sendJson('POST', { preset: p.id }));
+        await api('/api/admin/apply-preset', sendJson('POST', { preset: p.id, expected_settings_version: (typeof adminSettingsVersion !== 'undefined' ? adminSettingsVersion : null) }));
         toast(`"${p.name}" applied`);
         pendingPreset = null;
         presets = [];
@@ -487,9 +487,11 @@
           ${e.active ? '<button type="button" class="admin-btn admin-btn-sm admin-btn-quiet" disabled>Current</button>'
             : `<button type="button" class="admin-btn admin-btn-sm admin-btn-primary ev-switch" data-id="${esc(e.id)}" ${canSwitch ? '' : 'disabled title="Multiple events are off: EVENT_DIR pins a single folder."'}>Switch</button>`}
           <button type="button" class="admin-btn admin-btn-sm admin-btn-danger push ev-clear-sys" data-id="${esc(e.id)}" ${e.media_files ? '' : 'disabled title="No audio or video to clear"'}>Clear media</button>
+          <button type="button" class="admin-btn admin-btn-sm admin-btn-danger ev-delete-sys" data-id="${esc(e.id)}" ${e.active || !canSwitch ? 'disabled title="The active event cannot be deleted. Switch to another event first."' : ''}>Delete event</button>
         </div></div>`).join('') || '<p class="ad-empty">No events yet.</p>';
       box.querySelectorAll('.ev-switch').forEach((b) => b.addEventListener('click', () => switchEvent(b.dataset.id)));
       box.querySelectorAll('.ev-clear-sys').forEach((b) => b.addEventListener('click', () => openClearDialog(b.dataset.id, b)));
+      box.querySelectorAll('.ev-delete-sys').forEach((b) => b.addEventListener('click', () => { if (typeof window.adOpenDeleteEventDialog === 'function') window.adOpenDeleteEventDialog(b.dataset.id); }));
     } catch (e) {
       box.innerHTML = `<p class="ad-empty">Could not load events: ${esc(e.message)}</p>`;
     }

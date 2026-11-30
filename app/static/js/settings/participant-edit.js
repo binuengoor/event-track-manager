@@ -5,6 +5,7 @@ window.openEditParticipantModal = function(entryId) {
     return;
   }
 
+  window.adminEditStamp = p.last_updated || "";   // sent back on save so a stale edit is refused
   document.getElementById("admin-edit-entry-id").value = p.entry_id;
   document.getElementById("admin-edit-entry-id-badge").textContent = p.entry_id;
   document.getElementById("admin-edit-performer-name").value = p.performer_name || "";
@@ -137,7 +138,8 @@ async function saveParticipantEdit() {
   };
 
   try {
-    const res = await fetch(`/api/admin/participants/${entryId}`, {
+    const stamp = typeof window.adminEditStamp === "string" ? `?expected_last_updated=${encodeURIComponent(window.adminEditStamp)}` : "";
+    const res = await fetch(`/api/admin/participants/${entryId}${stamp}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
@@ -146,6 +148,10 @@ async function saveParticipantEdit() {
       closeAdminEditModal();
       showToast(`Updated ${payload.performer_name || entryId}`);
       await Promise.all([loadParticipants(), loadFoodItems(), loadSummary()]);
+    } else if (res.status === 409 && typeof showStaleBanner === "function") {
+      const err = await res.json().catch(() => ({}));
+      showStaleBanner(err.detail || "Someone else saved this entry first. Reload to see their changes.");
+      showToast("Not saved: someone else saved first", true);
     } else {
       const err = await res.json();
       showToast(`Update failed: ${err.detail || "Error"}`, true);
