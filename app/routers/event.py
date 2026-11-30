@@ -5,6 +5,7 @@ from app.features import feature_enabled, public_flags
 from app.config import settings, get_setting, parse_event_datetime
 from app.services.downloader_client import downloader_client
 from app.services.audio_workflow_service import audio_workflow_service
+from app.services import hero_video
 
 logger = logging.getLogger("event-router")
 
@@ -44,6 +45,7 @@ def get_event_info():
         "event_start_time": start_time,
         "event_start_time_iso": parse_event_datetime(start_time),
         "poster_url": poster_url,
+        **hero_video.hero_media_urls(poster_url),
         "venue": venue,
         "time_range": time_range,
         "general_notes": general_notes,

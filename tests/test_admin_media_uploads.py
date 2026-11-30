@@ -38,7 +38,7 @@ def test_poster_upload_requires_admin_validates_magic_and_updates_event_info(adm
     assert url.startswith("/event-media/")
     served = client.get(url)
     assert served.content == PNG
-    assert served.headers["cache-control"] == "no-store"
+    assert served.headers["cache-control"] == "public, max-age=86400"
     assert client.get("/api/event-info").json()["poster_url"] == url
 
 
@@ -60,7 +60,7 @@ def test_gallery_upload_order_delete_and_live_feed(admin, client):
     assert a["url"].startswith("/event-media/gallery/")
     image_response = client.get(a["url"])
     assert image_response.content == PNG
-    assert image_response.headers["cache-control"] == "no-store"
+    assert image_response.headers["cache-control"] == "public, max-age=86400"
     assert client.get(b["url"]).headers["content-type"].startswith("video/mp4")
 
     files = admin.get("/api/admin/gallery").json()["files"]

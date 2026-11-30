@@ -14,6 +14,7 @@ from app.services.downloader_client import downloader_client
 from app.events import register_default_listeners
 from app.services.event_manager import event_manager
 from app.services.event_service import event_service
+from app.services import hero_video
 from app.services.media_asset_service import GALLERY_PUBLIC_MIMES, POSTER_MIMES
 
 from app.routers.auth import verify_admin_pin, register_auth_handlers
@@ -77,6 +78,7 @@ STATIC_DIR = os.path.join(BASE_DIR, "static")
 
 PUBLIC_IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico")
 PUBLIC_BLOCKED_TOP_LEVEL = {"tracks", "incoming", "backups", "cache", "db", "secrets"}
+PUBLIC_MEDIA_CACHE = "public, max-age=86400"
 
 class AppStaticFiles(StaticFiles):
     # Do not serve guest HTML templates directly: the page routes inject event navigation.
@@ -102,12 +104,16 @@ async def serve_public_data(file_path: str):
     """Poster and gallery images of the ACTIVE event only (resolved per request, so switching events just works).
     Never tracks, exports, backups or databases."""
     parts = [p.lower() for p in file_path.replace("\\", "/").split("/") if p]
-    if not parts or parts[0] in PUBLIC_BLOCKED_TOP_LEVEL or ".." in parts or not parts[-1].endswith(PUBLIC_IMAGE_EXTS):
+    is_hero = parts[-1].endswith(hero_video.DERIVED_SUFFIXES) if parts else False
+    if (not parts or parts[0] in PUBLIC_BLOCKED_TOP_LEVEL or ".." in parts
+            or not (parts[-1].endswith(PUBLIC_IMAGE_EXTS) or is_hero)):
         raise HTTPException(status_code=404)
     root = os.path.realpath(os.getenv("DATA_DIR") or settings.storage.event_dir)
     full = os.path.realpath(os.path.join(root, file_path))
     if not full.startswith(root + os.sep) or not os.path.isfile(full):
         raise HTTPException(status_code=404)
+    if is_hero:
+        return FileResponse(full, headers={"Cache-Control": PUBLIC_MEDIA_CACHE})
     return FileResponse(full)
 
 
@@ -145,8 +151,9 @@ async def serve_event_media(file_path: str):
         contained = False
     if not contained or os.path.islink(candidate) or not os.path.isfile(full):
         raise HTTPException(status_code=404)
+    # Gallery and poster files get a fresh uuid name on every upload, so a day of caching is safe.
     return FileResponse(full, media_type=allowed[extension], headers={
-        "Cache-Control": "no-store",
+        "Cache-Control": PUBLIC_MEDIA_CACHE,
         "X-Content-Type-Options": "nosniff",
     })
 
