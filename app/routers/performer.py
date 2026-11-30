@@ -15,6 +15,7 @@ from app.utils.name_matcher import split_signer_names
 from app.schemas import (
     AddPerformanceRequest,
     PerformerRenameRequest,
+    check_field_limits,
     validate_phone,
 )
 
@@ -172,6 +173,10 @@ def add_performer_performance(payload: AddPerformanceRequest):
     clean_name = payload.performer_name.strip()
     if not clean_name:
         raise HTTPException(status_code=400, detail="Performer name is required.")
+    try:
+        check_field_limits(payload.model_dump())
+    except ValueError as ex:
+        raise HTTPException(status_code=400, detail=str(ex))
 
     all_perfs = db_service.get_all_performances()
     try:
@@ -290,6 +295,10 @@ def rename_performer_endpoint(payload: PerformerRenameRequest):
     new_name = payload.new_name.strip()
     if not old_name or not new_name:
         raise HTTPException(status_code=400, detail="Both old name and new name are required.")
+    try:
+        check_field_limits({"performer_name": new_name})
+    except ValueError as ex:
+        raise HTTPException(status_code=400, detail=str(ex))
     old_names = NamePrivacy(db_service.get_all_performances())
     try:
         old_name = old_names.resolve_name(old_name)

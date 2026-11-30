@@ -13,6 +13,8 @@ from app.utils.name_matcher import split_signer_names
 from app.routers.auth import is_admin
 from app.schemas import (
     SignupRequest,
+    FIELD_LIMITS,
+    check_field_limits,
     PerformanceUpdateRequest,
     FamilyDishCheckRequest,
     validate_phone,
@@ -51,10 +53,6 @@ def register_participant(payload: SignupRequest):
 
 # Public edit limits. Admin edits go through /api/admin/participants and are not constrained by these.
 PUBLIC_TRACK_STATUSES = ("Pending", "Acoustic")      # "Uploaded" is set only by the upload workflow
-FIELD_LIMITS = {
-    "song_title": 150, "movie_name": 150, "partner_name": 100, "partner_age_group": 50, "partner_phone": 40,
-    "age_group": 50, "guardian_name": 100, "guardian_phone": 40, "contact_info": 40, "stage_notes": 500,
-}
 
 
 def _allowed_performance_types() -> List[str]:
@@ -82,10 +80,10 @@ def _validate_public_edit(payload: PerformanceUpdateRequest, old_perf: Dict[str,
         allowed = [t.strip().lower() for t in _allowed_performance_types()]
         if payload.performance_type.strip().lower() not in allowed:
             raise HTTPException(status_code=400, detail=f"Performance type must be one of: {', '.join(_allowed_performance_types())}.")
-    for field, limit in FIELD_LIMITS.items():
-        value = getattr(payload, field, None)
-        if isinstance(value, str) and len(value.strip()) > limit:
-            raise HTTPException(status_code=400, detail=f"{field.replace('_', ' ').capitalize()} is too long (max {limit} characters).")
+    try:
+        check_field_limits({f: getattr(payload, f, None) for f in FIELD_LIMITS})
+    except ValueError as ex:
+        raise HTTPException(status_code=400, detail=str(ex))
 
     ptype = _canonical_type(payload.performance_type) if payload.performance_type else (old_perf.get("performance_type") or "Solo")
     old_ptype = (old_perf.get("performance_type") or "Solo")

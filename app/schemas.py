@@ -1,6 +1,91 @@
 import re
+from datetime import datetime
 from typing import Optional, List, Dict, Any
+from urllib.parse import urlsplit
 from pydantic import BaseModel, Field
+
+# One set of limits for sign-up, guest edit and admin edit. Names and titles share 150.
+NAME_TITLE_LIMIT = 150
+FIELD_LIMITS = {
+    "performer_name": NAME_TITLE_LIMIT, "song_title": NAME_TITLE_LIMIT, "movie_name": NAME_TITLE_LIMIT,
+    "partner_name": 100, "partner_age_group": 50, "partner_phone": 40,
+    "age_group": 50, "guardian_name": 100, "guardian_phone": 40, "contact_info": 40, "stage_notes": 500,
+    "dish_description": NAME_TITLE_LIMIT,
+}
+VALID_STATUSES = ("Uploaded", "Upcoming", "Reset", "Performed", "Done", "Skipped", "On Hold", "On Stage", "Live")
+
+
+def check_field_limits(values: Dict[str, Any]) -> None:
+    """Raises ValueError (plain-language reason) when a known text field is too long."""
+    for field, limit in FIELD_LIMITS.items():
+        value = values.get(field)
+        if isinstance(value, str) and len(value.strip()) > limit:
+            raise ValueError(f"{field.replace('_', ' ').capitalize()} is too long (max {limit} characters).")
+
+
+def check_http_url(value: Optional[str], label: str, allow_relative: bool = False) -> str:
+    """Returns the trimmed URL if blank or http(s); raises ValueError otherwise (blocks javascript: and friends)."""
+    v = (value or "").strip()
+    if not v:
+        return ""
+    if len(v) > 2048:
+        raise ValueError(f"{label} cannot exceed 2048 characters.")
+    message = f"{label} must be a valid HTTP or HTTPS URL."
+    if any(ch.isspace() or ord(ch) < 32 for ch in v):
+        raise ValueError(message)
+    if allow_relative and v.startswith("/") and not v.startswith("//"):
+        return v
+    try:
+        parts = urlsplit(v)
+        valid = (parts.scheme.lower() in ("http", "https") and bool(parts.hostname)
+                 and parts.username is None and parts.password is None)
+        _ = parts.port
+    except ValueError:
+        valid = False
+    if not valid:
+        raise ValueError(message)
+    return v
+
+
+_EVENT_DATETIME_FORMATS = (
+    "%m-%d-%Y %I:%M%p", "%m-%d-%Y %I:%M %p", "%m/%d/%Y %I:%M%p", "%m/%d/%Y %I:%M %p",
+    "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M",
+)
+
+
+def check_event_datetime(value: Optional[str], label: str) -> str:
+    """Returns the trimmed value if blank or a date/time the app can parse; raises ValueError otherwise."""
+    v = (value or "").strip()
+    if not v:
+        return ""
+    for fmt in _EVENT_DATETIME_FORMATS:
+        try:
+            datetime.strptime(v, fmt)
+            return v
+        except ValueError:
+            continue
+    try:
+        datetime.fromisoformat(v.replace("Z", "+00:00"))
+        return v
+    except ValueError:
+        pass
+    raise ValueError(f"{label} is not a valid date and time. Use MM-DD-YYYY HH:MMAM, for example 09-19-2026 05:00PM.")
+
+
+def check_running_order(items: List[Dict[str, Any]]) -> None:
+    """Raises ValueError when a reorder payload has non-positive or duplicate numbers, or repeated entries."""
+    seen_numbers: set = set()
+    seen_ids: set = set()
+    for item in items:
+        number, entry_id = item["sequence_order"], item["entry_id"]
+        if number < 1:
+            raise ValueError("Running-order numbers must be 1 or higher.")
+        if number in seen_numbers:
+            raise ValueError(f"Running-order number {number} is used more than once.")
+        if entry_id in seen_ids:
+            raise ValueError(f"Entry {entry_id} appears more than once in the running order.")
+        seen_numbers.add(number)
+        seen_ids.add(entry_id)
 
 
 def normalize_phone_digits(phone: Optional[str]) -> str:

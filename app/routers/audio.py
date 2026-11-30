@@ -17,6 +17,7 @@ from app.services.loudness_service import loudness_service
 from app.services.db_service import db_service
 from app.routers.auth import verify_operator_pin, verify_admin_pin, is_admin
 from app.privacy import NamePrivacy
+from app.schemas import check_http_url
 from app.config import get_setting, settings
 from app.exceptions import (
     UploadDisabledError,
@@ -43,6 +44,7 @@ async def upload_track(
 ):
     raw_path = None
     try:
+        youtube_url = check_http_url(youtube_url, "Track link") or None
         if not feature_enabled("track_upload_enabled"):
             raise UploadDisabledError("Backing track uploads are currently disabled for this event.")
         original_filename = file.filename if file else None
