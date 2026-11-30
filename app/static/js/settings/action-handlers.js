@@ -185,7 +185,7 @@ function setupActionHandlers() {
         const res = await fetch("/api/admin/apply-preset", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ preset })
+          body: JSON.stringify({ preset, expected_settings_version: (typeof adminSettingsVersion !== 'undefined' ? adminSettingsVersion : null) })
         });
         btn.disabled = false;
         if (res.ok) {

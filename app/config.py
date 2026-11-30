@@ -72,7 +72,7 @@ class EventConfig(BaseModel):
     start_time_iso: Optional[str] = "2026-09-19T17:00:00-04:00"
     poster_url: Optional[str] = "/data/paattukoottam_animated.gif"
     venue: Optional[str] = "1 Scouting Wy, Exton, PA 19341, USA"
-    time_range: Optional[str] = "5:00 PM - 9:00 PM EDT"
+    time_range: Optional[str] = ""
     general_notes: Optional[str] = ""
     hero_tag_primary: Optional[str] = "Musical Evening"
     hero_tag_status: Optional[str] = "Stage Ready"

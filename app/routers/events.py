@@ -26,6 +26,10 @@ class ClearMediaRequest(BaseModel):
     confirm: str                              # must equal the event id (typed by the admin)
 
 
+class DeleteEventRequest(BaseModel):
+    confirm: str                              # must equal the event name (typed by the admin)
+
+
 def _bad_request(ex: EventManagerError):
     return HTTPException(status_code=400, detail=str(ex))
 
@@ -63,6 +67,16 @@ async def clear_event_media(event_id: str, payload: ClearMediaRequest, _authoriz
         raise HTTPException(status_code=400, detail="Type the event id to confirm.")
     try:
         result = await asyncio.to_thread(event_manager.clear_media, event_id)
+    except EventManagerError as ex:
+        raise _bad_request(ex)
+    return {"status": "success", **result}
+
+
+@router.delete("/api/admin/events/{event_id}")
+async def delete_event(event_id: str, payload: DeleteEventRequest, _authorized: bool = Depends(verify_admin_pin)):
+    """Deletes an inactive event. The active event is refused; a database backup is taken first."""
+    try:
+        result = await asyncio.to_thread(event_manager.delete_event, event_id, payload.confirm)
     except EventManagerError as ex:
         raise _bad_request(ex)
     return {"status": "success", **result}

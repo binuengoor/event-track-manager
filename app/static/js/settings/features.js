@@ -102,6 +102,7 @@ function renderFeatureToggles() {
           body: JSON.stringify({ [key]: nextVal })
         });
         if (res.ok) {
+          try { const data = await res.json(); if (data && data.settings_version) adminSettingsVersion = data.settings_version; } catch (e) { /* no body */ }
           adminSettings[key] = nextVal;
           if (key === "signup_enabled") updateSignupToggleButton(nextVal);
           if (key === "food_signup_enabled") updateFoodToggleButton(nextVal);

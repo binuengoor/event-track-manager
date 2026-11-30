@@ -1,3 +1,4 @@
+import json
 import logging
 from fastapi import APIRouter
 
@@ -11,10 +12,27 @@ logger = logging.getLogger("event-router")
 router = APIRouter(tags=["event"])
 
 
+def _event_value(*keys, fallback=""):
+    """This event's own value for a public field. The first key stored in the event database wins (even when
+    blank), so a copied or new event never falls back to the deployment defaults, which describe another event.
+    Only an event database with none of the keys stored at all uses ``fallback``."""
+    from app.services.db_service import db_service
+    for key in keys:
+        raw = db_service.get_app_setting(key)
+        if raw is None:
+            continue
+        try:
+            value = json.loads(raw) if raw not in ("",) else ""
+        except Exception:
+            value = raw
+        return value if isinstance(value, str) else ("" if value is None else str(value))
+    return fallback or ""
+
+
 @router.get("/api/event-info")
 def get_event_info():
-    external_link_url = get_setting("external_link_url") or settings.event.external_link_url or ""
-    payment_url = get_setting("payment_url") or settings.event.payment_url
+    external_link_url = _event_value("external_link_url", fallback=settings.event.external_link_url)
+    payment_url = _event_value("payment_url", fallback=settings.event.payment_url)
     poster_url = get_setting("event_poster_url")
     if poster_url is None:
         poster_url = settings.event.poster_url
@@ -22,10 +40,13 @@ def get_event_info():
     header_brand_subtitle = get_setting("header_brand_subtitle") or getattr(settings.event, "header_brand_subtitle", "Musical Night")
     event_name = get_setting("event_name") or settings.event.name
     event_subtitle = get_setting("event_subtitle") or settings.event.subtitle
-    start_time = get_setting("event_start_time") or get_setting("event_date_time") or settings.event.start_time
-    venue = get_setting("event_venue") or get_setting("venue") or settings.event.venue
-    time_range = get_setting("time_range") or get_setting("event_time_range") or settings.event.time_range
-    general_notes = get_setting("general_notes") or settings.event.general_notes or ""
+    # event_start_time is the one date field; event_date_time is only read for databases that predate it
+    start_time = _event_value("event_start_time", "event_date_time", fallback=settings.event.start_time)
+    if not start_time:
+        start_time = _event_value("event_date_time")
+    venue = _event_value("event_venue", "venue", fallback=settings.event.venue)
+    time_range = _event_value("event_time_range", "time_range", fallback=settings.event.time_range)
+    general_notes = _event_value("general_notes", fallback=settings.event.general_notes)
 
     hero_tag_primary = get_setting("hero_tag_primary") or getattr(settings.event, "hero_tag_primary", "Musical Evening")
     hero_tag_status = get_setting("hero_tag_status") or getattr(settings.event, "hero_tag_status", "Stage Ready")

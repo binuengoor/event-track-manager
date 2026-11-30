@@ -51,10 +51,59 @@
         <td class="acts">
           <button type="button" class="ev-activate as-btn as-btn-sm" data-id="${esc(e.id)}" ${e.active || !state.switching_enabled ? 'disabled' : ''}>Make active</button>
           <button type="button" class="ev-clear as-btn as-btn-sm as-btn-danger" data-id="${esc(e.id)}" ${e.media_files ? '' : 'disabled'}>Clear media</button>
+          <button type="button" class="ev-delete as-btn as-btn-sm as-btn-danger" data-id="${esc(e.id)}" ${e.active || !state.switching_enabled ? 'disabled title="The active event cannot be deleted. Switch to another event first."' : ''}>Delete event</button>
         </td></tr>`).join('') || '<tr><td colspan="7" class="empty">No events yet.</td></tr>';
     body.querySelectorAll('.ev-activate').forEach((b) => b.addEventListener('click', () => switchTo(b.dataset.id)));
     body.querySelectorAll('.ev-clear').forEach((b) => b.addEventListener('click', () => askClear(b.dataset.id)));
+    body.querySelectorAll('.ev-delete').forEach((b) => b.addEventListener('click', () => openDeleteDialog(b.dataset.id)));
   }
+
+  /** Delete event: typed confirmation of the event name; the server refuses the active event and saves a database backup first. */
+  async function openDeleteDialog(id) {
+    if (!state) { try { state = await api('/api/admin/events'); } catch (e) { return; } }
+    const ev = state.events.find((e) => e.id === id);
+    if (!ev) return;
+    let wrap = document.getElementById('delete-event-dialog');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'delete-event-dialog';
+      wrap.className = 'ad-dialog-wrap';
+      document.body.appendChild(wrap);
+    }
+    const name = ev.name;
+    wrap.innerHTML = `<div class="ad-dialog" role="alertdialog" aria-modal="true" aria-labelledby="de-title" aria-describedby="de-desc">
+      <div class="ad-dialog-h"><div><h2 id="de-title" tabindex="-1">Delete ${esc(nice(name))}?</h2>
+        <p id="de-desc">This removes the whole event: ${esc(ev.performances)} act(s), ${esc(ev.potluck_taken)} dish claim(s), payments, settings and ${esc(ev.media_files ? `${ev.media_files} audio/video file(s) (${fmtBytes(ev.media_bytes)})` : 'no audio/video')}. A copy of its database is saved first (media files are not kept). This cannot be undone from here.</p></div></div>
+      <label class="ad-field"><span>Type the event name <strong>${esc(name)}</strong> to confirm</span>
+        <input type="text" id="de-confirm" class="ad-input" placeholder="${esc(name)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <p id="de-err" class="ad-err hidden" role="alert"></p>
+      <div class="ad-dialog-foot"><button type="button" id="de-cancel" class="admin-btn admin-btn-secondary">Cancel</button>
+        <button type="button" id="de-go" class="admin-btn admin-btn-solid-danger" disabled>Delete event</button></div></div>`;
+    wrap.classList.remove('hidden');
+    const input = document.getElementById('de-confirm');
+    const go = document.getElementById('de-go');
+    const close = () => { wrap.classList.add('hidden'); wrap.innerHTML = ''; };
+    input.addEventListener('input', () => { go.disabled = input.value.trim() !== name.trim(); });
+    document.getElementById('de-cancel').onclick = close;
+    wrap.onclick = (e) => { if (e.target === wrap) close(); };
+    wrap.onkeydown = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
+    go.onclick = async () => {
+      go.disabled = true;
+      try {
+        const res = await api(`/api/admin/events/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: input.value.trim() }) });
+        toast(`Deleted "${nice(name)}". Database copy saved as ${res.backup}`);
+        close();
+        setTimeout(() => location.reload(), 600);
+      } catch (e) {
+        const m = document.getElementById('de-err');
+        m.textContent = e.message;
+        m.classList.remove('hidden');
+        go.disabled = false;
+      }
+    };
+    input.focus();
+  }
+  window.adOpenDeleteEventDialog = openDeleteDialog;
 
   async function switchTo(id) {
     const ev = state.events.find((e) => e.id === id);

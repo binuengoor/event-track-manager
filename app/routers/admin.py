@@ -82,7 +82,7 @@ def order_admin_gallery(payload: dict = Body(...), _authorized: bool = Depends(v
 
 @router.get("/api/admin/settings")
 def get_admin_settings(_authorized: bool = Depends(verify_admin_pin)):
-    return admin_service.get_settings()
+    return {**admin_service.get_settings(), "settings_version": admin_service.settings_version()}
 
 
 @router.get("/api/admin/readiness")
@@ -117,7 +117,7 @@ def bulk_add_food_items(body: dict = Body(...), _authorized: bool = Depends(veri
 def apply_preset(body: dict = Body(...), _authorized: bool = Depends(verify_admin_pin)):
     preset = body.get("preset", "")
     try:
-        return admin_service.apply_preset(preset, body.get("expected_event_id"))
+        return admin_service.apply_preset(preset, body.get("expected_event_id"), body.get("expected_settings_version"))
     except ValueError as ex:
         raise HTTPException(status_code=400, detail=str(ex))
 
@@ -125,10 +125,13 @@ def apply_preset(body: dict = Body(...), _authorized: bool = Depends(verify_admi
 @router.put("/api/admin/settings")
 def update_admin_settings(payload: Any = Body(...), _authorized: bool = Depends(verify_admin_pin)):
     items = payload.get("settings", payload) if isinstance(payload, dict) else {}
+    if isinstance(items, dict) and items is payload:
+        items = {k: v for k, v in payload.items() if k not in ("expected_event_id", "expected_settings_version")}
     expected_event_id = payload.get("expected_event_id") if isinstance(payload, dict) else None
+    expected_version = payload.get("expected_settings_version") if isinstance(payload, dict) else None
     try:
-        count = admin_service.update_settings(items, expected_event_id)
-        return {"status": "success", "updated_count": count}
+        count = admin_service.update_settings(items, expected_event_id, expected_version)
+        return {"status": "success", "updated_count": count, "settings_version": admin_service.settings_version()}
     except ValueError as ex:
         raise HTTPException(status_code=400, detail=str(ex))
 
@@ -161,11 +164,12 @@ def list_admin_participants(_authorized: bool = Depends(verify_admin_pin)):
 
 
 @router.put("/api/admin/participants/{entry_id}")
-def update_admin_participant(entry_id: str, payload: AdminParticipantUpdateRequest, _authorized: bool = Depends(verify_admin_pin)):
+def update_admin_participant(entry_id: str, payload: AdminParticipantUpdateRequest, expected_last_updated: Optional[str] = None,
+                             _authorized: bool = Depends(verify_admin_pin)):
     """Updates participant details directly in SQLite and triggers debounced backup."""
     dump_dict = payload.model_dump(exclude_unset=True) if hasattr(payload, "model_dump") else payload.dict(exclude_unset=True)
     try:
-        return admin_service.update_participant(entry_id, dump_dict)
+        return admin_service.update_participant(entry_id, dump_dict, expected_last_updated)
     except PerformanceNotFoundError as ex:
         raise HTTPException(status_code=404, detail=str(ex))
     except ValueError as ex:
